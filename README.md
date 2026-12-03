@@ -4,7 +4,7 @@
 
 ## Запуск
 
-- [Играть в браузере](https://asteroid-patrol-mx3mnoe6.singleplum6.chatgpt.site/)
+- [Играть на GitHub Pages](https://mihalij.github.io/galaxy_arcada/)
 - [Установщик Windows](downloads/AsteroidPatrol-Setup.exe)
 - [Установщик Android](downloads/AsteroidPatrol-Android.apk)
 - [Саундтрек из 32 MIDI-файлов](downloads/AsteroidPatrol-MIDI.zip)
