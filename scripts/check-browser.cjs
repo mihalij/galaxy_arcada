@@ -42,7 +42,7 @@ function connect(url) {
     });
   }
   async function evaluate(expression) {
-    const result = await send('Runtime.evaluate', { expression, returnByValue: true, userGesture: true });
+    const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, userGesture: true });
     if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
     return result.result.value;
   }
@@ -190,6 +190,28 @@ async function main() {
       ui.go.click();
       return disabled&&safe&&elapsed&&retry&&repeatsAfterLoss&&mode==='play'&&trainingBoss===null&&boss===null&&getComputedStyle(ui.trainingExit).display==='none';
     })()`),'Boss training starts from the collection and leaves ordinary flight progress intact');
+    assert(await evaluate(`(async()=>{
+      setMode('menu');
+      const original=wallet.coins;
+      const snapshot=JSON.parse(JSON.stringify(createBackup()));
+      snapshot.wallet.coins=321;snapshot.best=901;
+      async function selectBackup(content){
+        const transfer=new DataTransfer();
+        transfer.items.add(new File([content],'test.json',{type:'application/json'}));
+        ui.backupUpload.files=transfer.files;
+        await ui.backupUpload.onchange();
+      }
+      await selectBackup('broken');
+      if(ui.backupDialog.open||wallet.coins!==original)return false;
+      await selectBackup(JSON.stringify(snapshot));
+      if(!ui.backupDialog.open||wallet.coins!==original)return false;
+      const closed=new Promise(resolve=>ui.backupDialog.addEventListener('close',resolve,{once:true}));
+      ui.backupCancel.click();await closed;
+      if(wallet.coins!==original)return false;
+      await selectBackup(JSON.stringify(snapshot));
+      ui.backupApply.click();
+      return !ui.backupDialog.open&&wallet.coins===321&&best===901&&JSON.parse(localStorage.getItem(walletKey)).coins===321;
+    })()`),'Progress backups validate, require confirmation and write a verified replacement');
     await checkTouch(devtools,base);
     console.log('Browser smoke test passed: launch, fire, pause, hangar keyboard controls, offline play and mobile input.');
   }finally{
