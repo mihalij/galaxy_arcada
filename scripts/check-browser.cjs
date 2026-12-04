@@ -125,7 +125,11 @@ async function main() {
     assert(await evaluate("mode==='paused'&&keys.size===0"),'Escape pauses and clears input');
     await evaluate('ui.shopOpen.click();ui.tabUpgrades.click();ui.shopClose.focus()');
     await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers:8});
-    assert(await evaluate("document.activeElement===ui.tabSkins"),'Shift+Tab wraps to the last visible hangar button');
+    assert(await evaluate("document.activeElement===ui.hangarSearch"),'Shift+Tab wraps to the last visible hangar control');
+    await send('Input.insertText',{text:'МОЩНОСТЬ'});
+    assert(await evaluate("[...ui.upgrades.children].some(card=>!card.hidden&&card.textContent.includes('Мощность'))&&[...ui.upgrades.children].some(card=>card.hidden)"),'Search filters visible upgrade cards without case sensitivity');
+    await send('Input.insertText',{text:'000-no-match'});
+    assert(await evaluate("!ui.hangarSearchEmpty.hidden"),'Search shows an empty state');
     await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
     assert(await evaluate('ui.shop.hidden&&document.activeElement===ui.shopOpen'),'Escape closes the hangar and restores focus');
     await checkOffline(devtools,base);
