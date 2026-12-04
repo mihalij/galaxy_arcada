@@ -118,6 +118,11 @@ async function main() {
     await eventually(()=>evaluate("typeof ui!=='undefined'&&Boolean(ui.go)"),'game initialization');
     await evaluate("ui.go.click()");
     await eventually(()=>evaluate("mode==='play'&&distance>0"),'flight start');
+    await eventually(()=>evaluate("audio?.state==='running'&&Boolean(musicBus)"),'game audio startup');
+    assert(await evaluate("(()=>{ui.effectsVolume.value=0;ui.effectsVolume.oninput();return effectsBus.gain.value===0&&musicBus.gain.value>0;})()"),
+      'Disabling sound effects keeps music playing');
+    assert(await evaluate("(()=>{ui.effectsVolume.value=35;ui.effectsVolume.oninput();return Math.abs(effectsBus.gain.value-.35)<.00001&&JSON.parse(localStorage.getItem('asteroid-patrol-custom-ui')).effectsVolume===35;})()"),
+      'The effect volume updates and persists independently');
     await send('Input.dispatchKeyEvent',{type:'keyDown',key:' ',code:'Space',windowsVirtualKeyCode:32});
     await eventually(()=>evaluate('shots.length>0'),'player fire');
     await send('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32});
