@@ -1187,6 +1187,15 @@ html body #shop > article.hangar-workspace{
 #flightHistoryList strong{display:block;color:var(--ui-ink);font-variant-numeric:tabular-nums}
 #flightHistoryEmpty,#historyBestDistance{font-size:12px;margin:6px 0 0}
 </style>
+<style id="profileBackupStyle">
+#profileBackup{margin:8px 0;padding:7px;border:1px solid var(--ui-dim)}
+#profileBackup label{grid-template-columns:minmax(65px,1fr) minmax(0,1.35fr)}
+#backupUpload{min-width:0;width:100%;font:inherit}
+#backupStatus{overflow-wrap:anywhere}
+#backupStatus:empty{display:none}
+#backupDialog{max-width:min(440px,calc(100% - 24px));color:var(--ui-ink);background:var(--ui-deep);border:1px solid var(--ui-rim);border-radius:8px}
+#backupDialog::backdrop{background:#050918c9}
+</style>
 <style id="menuScrollStyle">
 :is(#panel > article,#hangarCatalog,#hangarPreview,#collection .collection-results){
  scrollbar-width:thin;
@@ -1324,6 +1333,12 @@ html body #shop > article.hangar-workspace{
   <div class="midi-actions"><button id="midiPreview" type="button">Прослушать</button><button id="midiDefaults" type="button">Стандартные настройки</button><a id="midiDownload" download>Скачать оригинал MIDI</a></div>
   <p id="midiMessage" role="status"></p>
 </details>
+<details id="profileBackup">
+  <summary>Резервная копия прогресса</summary>
+  <div class="midi-actions"><button id="backupExport" type="button">Скачать копию</button></div>
+  <label for="backupUpload">Восстановить из файла <input id="backupUpload" type="file" accept=".json,application/json"></label>
+  <p id="backupStatus" role="status"></p>
+</details>
 <div id="touchSettings">
 <label>Управление <select id="touchMode"><option value="dual">Джойстик и «Огонь»</option><option value="drag">Пальцем по полю</option><option value="auto">Джойстик с автоогнём</option></select></label><button id="editTouch" type="button">Переместить кнопки</button><button id="resetTouchLayout" type="button">Сбросить позиции</button>
 <label>Джойстик <input id="stickWidth" type="range" min="48" max="112" step="4" value="64"><output id="stickWidthValue"></output></label>
@@ -1362,6 +1377,12 @@ html body #shop > article.hangar-workspace{
     <label for="collectionZone">Локация <select id="collectionZone"><option value="all">Все локации</option></select></label>
   </div>
   <div class="collection-results"><p id="collectionCount" role="status"></p><div id="collectionCards"></div></div>
+</dialog>
+<dialog id="backupDialog" aria-labelledby="backupTitle">
+  <h2 id="backupTitle">Восстановить прогресс?</h2>
+  <p id="backupDetails"></p>
+  <button id="backupCancel" type="button" autofocus>Отмена</button>
+  <button id="backupApply" type="button">Восстановить</button>
 </dialog>
 <dialog id="prestigeDialog" aria-labelledby="prestigeTitle">
   <h2 id="prestigeTitle">Сбросить прогресс?</h2>
@@ -2373,22 +2394,24 @@ function loadPilotExperience(saved){
   if(!Number.isSafeInteger(saved.xp)||saved.xp<0)return 0;
   return Math.min(Math.floor(saved.xp*xpScale/([2,4].includes(saved.xpScale)?saved.xpScale:1)),xpThresholds.at(-1));
 }
+const walletKey='asteroid-patrol-hangar';
+function normalizeWallet(saved){
+  const owned=Array.isArray(saved.owned)?saved.owned.filter(i=>Number.isInteger(i)&&skins[i]):[];
+  const ownedWeapons=[0,...(Array.isArray(saved.weapons)?saved.weapons.filter(i=>Number.isInteger(i)&&i>0&&weapons[i]):[])];
+  return {weapons:[...new Set(ownedWeapons)],weapon:ownedWeapons.includes(saved.weapon)?saved.weapon:0,coins:saved.coins,
+    resets:Number.isSafeInteger(saved.resets)&&saved.resets>=0?saved.resets:0,
+    cycleScore:Number.isSafeInteger(saved.cycleScore)&&saved.cycleScore>=0?Math.min(saved.cycleScore,100000):null,
+    crystals:Number.isSafeInteger(saved.crystals)&&saved.crystals>=0?saved.crystals:0,
+    xp:loadPilotExperience(saved),xpScale,owned:[...new Set([0,...owned])],skin:owned.includes(saved.skin)?saved.skin:0,
+    levels:upgrades.map((u,i)=>clamp(Math.trunc(Number(saved.levels?.[i])||0),0,u.cost.length))};
+}
 let wallet={coins:0,crystals:0,xp:0,xpScale,resets:0,cycleScore:null,owned:[0],skin:0,levels:upgrades.map(()=>0),weapons:[0],weapon:0};
-try {
-  const saved=JSON.parse(localStorage.getItem('asteroid-patrol-hangar'));
-  if(saved&&Number.isSafeInteger(saved.coins)&&saved.coins>=0){
-    const owned=Array.isArray(saved.owned)?saved.owned.filter(i=>Number.isInteger(i)&&skins[i]):[];
-    const ownedWeapons=[0,...(Array.isArray(saved.weapons)?saved.weapons.filter(i=>Number.isInteger(i)&&i>0&&weapons[i]):[])];
-    wallet={weapons:[...new Set(ownedWeapons)],weapon:ownedWeapons.includes(saved.weapon)?saved.weapon:0,coins:saved.coins,
-      resets:Number.isSafeInteger(saved.resets)&&saved.resets>=0?saved.resets:0,
-      cycleScore:Number.isSafeInteger(saved.cycleScore)&&saved.cycleScore>=0?Math.min(saved.cycleScore,100000):null,
-      crystals:Number.isSafeInteger(saved.crystals)&&saved.crystals>=0?saved.crystals:0,
-      xp:loadPilotExperience(saved),xpScale,owned:[...new Set([0,...owned])],skin:owned.includes(saved.skin)?saved.skin:0,
-      levels:upgrades.map((u,i)=>clamp(Math.trunc(Number(saved.levels?.[i])||0),0,u.cost.length))};
-  }
-} catch {}
+try{
+  const saved=JSON.parse(localStorage.getItem(walletKey));
+  if(saved&&Number.isSafeInteger(saved.coins)&&saved.coins>=0)wallet=normalizeWallet(saved);
+}catch{}
 function saveWallet(){
-  try { localStorage.setItem('asteroid-patrol-hangar',JSON.stringify(wallet)); } catch {}
+  try { localStorage.setItem(walletKey,JSON.stringify(wallet)); } catch {}
 }
 const shopPrice=base=>base?Math.ceil(base*1.6/5)*5:0;
 const killCoins=base=>Math.max(1,Math.floor(base*.45));
@@ -2506,8 +2529,9 @@ ui.shop.addEventListener('keydown',e=>{
   if(e.shiftKey&&position<=0){e.preventDefault();buttons.at(-1)?.focus();}
   else if(!e.shiftKey&&(position<0||position===buttons.length-1)){e.preventDefault();buttons[0]?.focus();}
 });
+const bestScoreKey='asteroid-patrol-best';
 let best=0,runRecord=0,recordShown=false,recordToast=null,recordToastTimer=null,nextRecordSave=0;
-try { best=Math.max(0,Number(localStorage.getItem('asteroid-patrol-best'))||0); } catch {}
+try { best=Math.max(0,Number(localStorage.getItem(bestScoreKey))||0); } catch {}
 wallet.cycleScore??=Math.min(best,100000);
 
 const androidEdition=document.documentElement.dataset.platform==='android';
@@ -2526,6 +2550,10 @@ let flightTotals,flightLogged=false,trainingBoss=null,trainingWon=false;
 const flightHistoryKey='asteroid-patrol-flight-history',flightHistoryLimit=10;
 const bestDistanceKey='asteroid-patrol-best-distance';
 const historyStats=['score','distance','enemies','bosses','rocks','coins','crystals'];
+function validFlightEntry(entry){
+  return entry&&Number.isFinite(entry.at)&&Math.abs(entry.at)<=8.64e15
+    &&historyStats.every(key=>Number.isSafeInteger(entry[key])&&entry[key]>=0);
+}
 let flightHistory=[],bestDistance=0;
 try{
   const saved=Number(localStorage.getItem(bestDistanceKey));
@@ -2533,8 +2561,7 @@ try{
 }catch{}
 try{
   const saved=JSON.parse(localStorage.getItem(flightHistoryKey));
-  if(Array.isArray(saved))flightHistory=saved.filter(entry=>entry&&Number.isFinite(entry.at)&&
-    Math.abs(entry.at)<=8.64e15&&historyStats.every(key=>Number.isSafeInteger(entry[key])&&entry[key]>=0)).slice(0,flightHistoryLimit);
+  if(Array.isArray(saved))flightHistory=saved.filter(validFlightEntry).slice(0,flightHistoryLimit);
 }catch{}
 bestDistance=Math.max(bestDistance,...flightHistory.map(entry=>entry.distance));
 const flightDateFormat=new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'short'});
@@ -2567,6 +2594,77 @@ function recordFlight(){
 }
 ui.flightHistory.ontoggle=()=>{if(ui.flightHistory.open)renderFlightHistory();};
 
+const backupVersion=1,maxBackupSize=64*1024;
+let pendingBackup=null;
+function createBackup(){
+  return {game:'asteroid-patrol',version:backupVersion,wallet,best,bestDistance,history:flightHistory};
+}
+function parseBackup(text){
+  const validNumber=value=>Number.isSafeInteger(value)&&value>=0;
+  let backup;
+  try{backup=JSON.parse(text);}catch{throw Error('Файл не содержит корректную резервную копию.');}
+  if(!backup||backup.game!=='asteroid-patrol'||backup.version!==backupVersion)throw Error('Формат резервной копии не поддерживается.');
+  const saved=backup.wallet;
+  if(!saved||!['coins','crystals','xp','resets'].every(key=>validNumber(saved[key]))
+    ||!Array.isArray(saved.owned)||!Array.isArray(saved.weapons)||!Array.isArray(saved.levels)
+    ||!saved.levels.every(validNumber)||!validNumber(backup.best)||!validNumber(backup.bestDistance)
+    ||!Array.isArray(backup.history)||backup.history.length>flightHistoryLimit||!backup.history.every(validFlightEntry)){
+    throw Error('В резервной копии отсутствуют обязательные данные.');
+  }
+  return {...backup,wallet:normalizeWallet(saved)};
+}
+function persistBackup(backup){
+  const entries=[
+    [walletKey,JSON.stringify(backup.wallet)],
+    [bestScoreKey,String(backup.best)],
+    [bestDistanceKey,String(backup.bestDistance)],
+    [flightHistoryKey,JSON.stringify(backup.history)]
+  ];
+  const previous=entries.map(([key])=>[key,localStorage.getItem(key)]);
+  let written=0;
+  try{
+    for(const [key,value] of entries){localStorage.setItem(key,value);written++;}
+  }catch(error){
+    for(const [key,value] of previous.slice(0,written).reverse()){
+      try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);}catch{}
+    }
+    throw error;
+  }
+}
+function setupBackup(){
+  ui.backupExport.onclick=()=>{
+    const file=new Blob([JSON.stringify(createBackup())],{type:'application/json'});
+    const url=URL.createObjectURL(file),link=document.createElement('a');
+    link.href=url;link.download='asteroid-patrol-progress.json';link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  ui.backupUpload.onchange=async()=>{
+    const file=ui.backupUpload.files[0];ui.backupUpload.value='';
+    if(!file||mode==='paused'||mode==='play')return;
+    if(file.size>maxBackupSize){setText(ui.backupStatus,'Файл резервной копии слишком большой.');return;}
+    try{
+      pendingBackup=parseBackup(await file.text());
+      if(mode==='paused'||mode==='play'){pendingBackup=null;return;}
+      const next=pendingBackup;
+      setText(ui.backupDetails,'Текущий прогресс будет заменён. В копии '+numberFormat.format(next.wallet.coins)+
+        ' кредитов, '+numberFormat.format(next.wallet.crystals)+' кристаллов, рекорд '+numberFormat.format(next.best)+' очков.');
+      ui.backupDialog.showModal();
+    }catch(error){setText(ui.backupStatus,error.message);}
+  };
+  ui.backupDialog.addEventListener('close',()=>{pendingBackup=null;ui.backupUpload.focus();});
+  ui.backupCancel.onclick=()=>ui.backupDialog.close();
+  ui.backupApply.onclick=()=>{
+    const next=pendingBackup;
+    if(!next)return;
+    next.wallet.cycleScore??=Math.min(next.best,prestigeGoal);
+    try{persistBackup(next);}
+    catch{ui.backupDialog.close();setText(ui.backupStatus,'Не удалось записать копию в хранилище браузера.');return;}
+    wallet=next.wallet;best=next.best;bestDistance=next.bestDistance;flightHistory=next.history;
+    reset();setMode('menu');renderFlightHistory();
+    setText(ui.title,'Астероидный патруль');setText(ui.description,'Прогресс восстановлен.');setText(ui.go,'Взлететь');
+    ui.backupDialog.close();setText(ui.backupStatus,'Прогресс восстановлен.');
+  };
+}
 function earnFlightLoot(coins=0,crystals=0){
   wallet.coins+=coins;wallet.crystals+=crystals;
   flightTotals.coins+=coins;flightTotals.crystals+=crystals;
@@ -2676,8 +2774,8 @@ addEventListener('resize',measureHud);
 function saveRecord(){
   saveWallet();
   try {
-    const saved=Number(localStorage.getItem('asteroid-patrol-best'))||0;
-    if(saved<best)localStorage.setItem('asteroid-patrol-best',String(best));
+    const saved=Number(localStorage.getItem(bestScoreKey))||0;
+    if(saved<best)localStorage.setItem(bestScoreKey,String(best));
   } catch {}
 }
 function hideRecord(){
@@ -2793,6 +2891,7 @@ function setMode(next){
   ui.flightSummary.hidden=next!=='over'||trainingBoss!==null;
   ui.trainingExit.hidden=next!=='paused'||trainingBoss===null;
   ui.trainingRetry.hidden=next!=='over'||trainingBoss===null;
+  ui.backupUpload.disabled=next==='paused';
   if(next!=='play')clearFlightInput();
   ui.eventNotice.hidden=!event||next!=='play';
   if(next!=='play'){stopMusic();saveRecord();}
@@ -2847,7 +2946,7 @@ function startBossTraining(index){
 }
 const controls=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD','Space','Escape'];
 addEventListener('keydown',e=>{
-  if(ui.prestigeDialog.open||ui.collection.open)return;
+  if(ui.prestigeDialog.open||ui.collection.open||ui.backupDialog.open)return;
   if(!ui.shop.hidden){
     if(e.code==='Escape'){e.preventDefault();ui.shopClose.click();}
     return;
@@ -5077,6 +5176,6 @@ ui.settingsOpen.onclick=()=>{
   if(!reveal&&previewZone!==null)stopMusic();
   ui.settingsOpen.setAttribute("aria-expanded",String(reveal));
 };
-reset();refreshLaunchShip();setupZoneMusic();requestAnimationFrame(frame);
+reset();refreshLaunchShip();setupZoneMusic();setupBackup();requestAnimationFrame(frame);
 if(window.isSecureContext&&/^https?:$/.test(location.protocol)&&'serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
 </script></html>
