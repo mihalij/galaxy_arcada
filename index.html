@@ -411,10 +411,11 @@ body[data-mode=play][data-touch=true] #touchControls{display:block}
 #settingsPanel .setting-check{display:flex}
 #settingsPanel .setting-check input{width:auto}
 #touchSettings{display:none}
-html[data-platform=android] #touchSettings{display:block}
+html[data-platform=android] #touchSettings,body[data-touch=true] #touchSettings{display:block}
+html:not([data-platform=android]) #touchSettings .android-only-setting{display:none}
 body[data-touch-controls=false] #touchControls{display:none!important}
-html[data-platform=android] body #touchStick{width:var(--stick-size,64px)}
-html[data-platform=android] body #touchFire{width:var(--fire-size,64px)}
+body[data-touch=true] #touchStick{width:var(--stick-size,64px)}
+body[data-touch=true] #touchFire{width:var(--fire-size,64px)}
 @media(max-width:420px){:root[data-platform=android] #flightHud{width:max(300px,var(--hud-span,100%));max-width:100%}}
 </style>
 <style id="hudPersonal">
@@ -426,7 +427,7 @@ html[data-platform=android] body #touchFire{width:var(--fire-size,64px)}
 #touchLayoutEdit{position:absolute;z-index:5;inset:auto 0 11px;margin:auto;width:max-content}
 body[data-touch-edit=true] #touchControls{display:block!important;z-index:4}
 body[data-touch-mode=auto] #touchFire{display:none}
-:root[data-platform=android] body #touchStick,:root[data-platform=android] body #touchFire{
+body[data-touch=true] #touchStick,body[data-touch=true] #touchFire{
  left:clamp(0px,calc(var(--control-x) - var(--control-size)/2),calc(100% - var(--control-size)));
  top:clamp(0px,calc(var(--control-y) - var(--control-size)/2),calc(100% - var(--control-size)));
  right:auto;bottom:auto
@@ -1279,7 +1280,7 @@ html body #shop > article.hangar-workspace{
 <label>Управление <select id="touchMode"><option value="dual">Джойстик и «Огонь»</option><option value="drag">Пальцем по полю</option><option value="auto">Джойстик с автоогнём</option></select></label><button id="editTouch" type="button">Переместить кнопки</button><button id="resetTouchLayout" type="button">Сбросить позиции</button>
 <label>Джойстик <input id="stickWidth" type="range" min="48" max="112" step="4" value="64"><output id="stickWidthValue"></output></label>
 <label>Кнопка «Огонь» <input id="fireWidth" type="range" min="48" max="112" step="4" value="64"><output id="fireWidthValue"></output></label>
-<label class="setting-check"><input id="lowEffects" type="checkbox" checked> Экономия графики на Android</label>
+<label class="setting-check android-only-setting"><input id="lowEffects" type="checkbox" checked> Экономия графики на Android</label>
 </div></div><p id="audioStatus" class="hint" role="status" hidden></p><p class="hint keyboard">WASD или стрелки — полёт · Пробел — огонь</p><p class="hint touch">Слева джойстик, справа кнопка «Огонь». Можно управлять и перетаскиванием корабля по полю.</p></article></div>
 <div id="shop" hidden><article class="hangar-workspace" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
  <div class="hangar-header">
@@ -1397,7 +1398,7 @@ const coarsePointer=typeof matchMedia==='function'?matchMedia('(pointer:coarse)'
 function recognizeTouch(){
   document.body.dataset.touch='true';
 }
-if(coarsePointer?.matches)recognizeTouch();
+if(coarsePointer?.matches||document.documentElement.dataset.platform==='android')recognizeTouch();
 addEventListener('pointerdown',event=>{if(event.pointerType==='touch'||event.pointerType==='pen')recognizeTouch();},{passive:true});
 function setTouchVector(x,y){
   touch.x=x;touch.y=y;
@@ -3689,7 +3690,7 @@ function update(dt){
   const speed=(370+wallet.levels[4]*30)*(jammed?.64:1)*(player.chill>0?.76:1)*(player.effects.electric?.7:1);
   player.x=clamp(player.x+dx/length*speed*dt,18,w-18);
   player.y=clamp(player.y+dy/length*speed*dt,Math.min(hudFloor(),h-25),h-25);
-  const firing=keys.has('Space')||Boolean(aim)||touch.fire!==null||(androidEdition&&preferences.touchMode==='auto');
+  const firing=keys.has('Space')||Boolean(aim)||touch.fire!==null||(document.body.dataset.touch==='true'&&preferences.touchMode==='auto');
   adapt(dt,oldX,oldY,firing);
   shake=Math.max(0,shake-dt);
   bank+=(dx/length*.34-bank)*(1-Math.exp(-dt*13));
@@ -4823,10 +4824,10 @@ function applyCustomUI(){
   const root=document.documentElement.style;
   root.setProperty('--rail-luminance',preferences.railBrightness/100);root.setProperty('--rail-factor',preferences.railLength/100);root.setProperty('--hud-vw',preferences.hudWidth+'vw');root.setProperty('--menu-factor',preferences.menuWidth/100);root.setProperty('--hud-alpha',preferences.hudAlpha/100);root.setProperty('--hud-density',preferences.hudDensity/100);
   ui.touchMode.value=preferences.touchMode;ui.lowEffects.checked=preferences.lowEffects!==false;
-  document.body.dataset.touchMode=androidEdition?preferences.touchMode:'dual';
-  document.body.dataset.touchControls=String(!androidEdition||preferences.touchMode!=='drag');
+  document.body.dataset.touchMode=preferences.touchMode;
+  document.body.dataset.touchControls=String(preferences.touchMode!=='drag');
   ui.editTouch.disabled=preferences.touchMode==='drag';applyControlPosition();measureHud();
-  if(androidEdition&&preferences.touchMode==='drag')resetTouch();
+  if(preferences.touchMode==='drag')resetTouch();
 }
 function savePreferences(){try{localStorage.setItem('asteroid-patrol-custom-ui',JSON.stringify(preferences));}catch{}}
 for(const key of Object.keys(customRanges)){
