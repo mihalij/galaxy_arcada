@@ -848,6 +848,17 @@ html[data-platform=android] body #flightHud .hud-telemetry #bossHud{padding-bloc
 html[data-platform=android] body #flightHud .bonus-frame{grid-template-rows:auto 1em 3px}
 html[data-platform=android] body #flightHud #bonusName{height:1em}
 </style>
+<style id="elementalEffectsStyle">
+#flightHud #effectStatus{
+ display:flex;gap:4px;flex-wrap:wrap;justify-content:center;max-width:92vw;pointer-events:none;
+}
+body:not([data-mode=play]) #flightHud #effectStatus,#flightHud #effectStatus[hidden],#effectStatus span[hidden]{display:none}
+#effectStatus span{
+ color:var(--effect-color);background:var(--ui-deep);border:1px solid currentColor;
+ border-radius:4px;padding:3px 6px;font-size:clamp(10px,1.3vw,13px);font-weight:750;
+}
+#flightHud #shieldPips span.corroded{background:#80ee68;box-shadow:0 0 6px #80ee68;opacity:.7}
+</style>
 <style id="missionHudStyle">
 #flightHud{padding-block:7px 8px}
 #flightHud .flight-ribbon .zone-channel{
@@ -1229,7 +1240,7 @@ html body #shop > article.hangar-workspace{
     </div>
   </div>
   <span id="bossAnnouncement" class="sr-only" role="status"></span>
-  <div class="hud-notices" id="hudNotices">
+  <div class="hud-notices" id="hudNotices"><div id="effectStatus" aria-label="Эффекты попаданий" hidden></div>
     <div id="flightNotice" role="status" hidden></div><div id="levelNotice" role="status" hidden></div>
     <div id="eventNotice" role="status" hidden></div>
   </div>
@@ -1748,16 +1759,30 @@ function tickEvent(dt){
 }
 function updateCaches(dt){
   for(const item of caches){
-    item.y+=dt*145;
+    item.y+=dt*(item.medkit?86:145);
     if(item.taken||!near(item,player,25+wallet.levels[cacheReceiver]*5))continue;
+    if(item.medkit&&player.hp>=player.maxHp-player.poisonLoss)continue;
     item.taken=true;sound('coin');wave(item.x,item.y,item.repair?'#83ffe1':'#ffe995',42);
-    if(item.repair)player.hp=Math.min(player.maxHp,player.hp+1);
+    if(item.medkit){
+      wave(player.x,player.y,'#8effa8',84);flare(player.x,player.y,'#8effa8',105,.50);
+      burst(player.x,player.y,'#b5ffbd',20);
+      rewards.push({x:player.x,y:player.y-24,text:'+1 щит',life:1.15});
+    }
+    if(item.repair)player.hp=Math.min(player.maxHp-player.poisonLoss,player.hp+1);
     else {
       if(item.crystal)wallet.crystals+=3;else wallet.coins+=5;
       saveWallet();rewards.push({x:item.x,y:item.y,text:item.crystal?'+3 💎':'+5 🪙',life:.9});
     }
   }
   caches=caches.filter(item=>!item.taken&&item.y<h+24);
+}
+let medkitTimer=0;
+function tickMedkit(dt){
+  medkitTimer-=dt;
+  if(medkitTimer>0||boss||zoneTime<5)return;
+  const edge=Math.min(w*.2,42);
+  caches.push({x:rand(edge,w-edge),y:-28,repair:true,medkit:true});
+  medkitTimer=rand(45,76);
 }
 const zoneCombat=[
   {label:'Разведка',gap:1.10,rock:1,pace:.94,foes:[
@@ -2410,10 +2435,11 @@ function resize(){
 addEventListener('resize',resize);
 resize();
 function reset(){
+  medkitTimer=rand(33,58);
   debrisTimer=rand(53,78);shownDistanceTier=0;
   initialDifficulty=startingRank();levelNoticeTime=0;ui.levelNotice.hidden=true;
   const maxHp=3+wallet.levels[3];
-  player={x:w/2,y:h*.77,hp:maxHp,maxHp,hit:0,fire:0,repair:0,volley:0,screenReady:0,usedBackup:false,chill:0};
+  player={x:w/2,y:h*.77,hp:maxHp,maxHp,hit:0,fire:0,repair:0,volley:0,screenReady:0,usedBackup:false,chill:0,poisonLoss:0,effects:{}};
   runRecord=best;recordShown=false;nextRecordSave=0;hideRecord();
   activeBonus=null;bonusLeft=bonusTotal=0;rareTimer=rareCarrierDelay();
   distance=eventTime=0;event=null;queueEvent();eventBag=shuffle(flightEvents,lastEvent);
@@ -2537,7 +2563,10 @@ function updatePlayerStatus(){
     ui.shieldPips.replaceChildren();
     for(let i=0;i<player.maxHp;i++)ui.shieldPips.append(document.createElement('span'));
   }
-  for(let i=0;i<player.maxHp;i++)ui.shieldPips.children[i].className=i<player.hp?'charged':'';
+  for(let i=0;i<player.maxHp;i++){
+    ui.shieldPips.children[i].className=i<player.hp?'charged':i>=player.maxHp-player.poisonLoss?'corroded':'';
+  }
+  updateEffectHud();
   ui.bonusFrame.dataset.active=String(Boolean(activeBonus));
   ui.bonusFrame.dataset.kind=activeBonus?.id??'';
   ui.bonusGauge.hidden=!activeBonus;
@@ -2852,12 +2881,23 @@ function spawnEnemy(kind,difficulty){
 let zoneWarnings=[],shownDistanceTier=0;
 function distanceTier(){return Math.floor(distance/30000);}
 function distancePressure(){const tier=distanceTier();return 1+.17*tier/(1+tier*.045);}
+const projectileEffects={
+  poison:{name:'Яд',icon:'☣',color:'#80ee68',duration:5,detail:'Временно снимает деления щита. Через 5 секунд они восстанавливаются.'},
+  fire:{name:'Поджог',icon:'♨',color:'#ffad54',duration:2.5,detail:'Через 2,5 секунды снимает ещё одно деление щита.'},
+  electric:{name:'Разряд',icon:'ϟ',color:'#72d9ff',duration:2.5,detail:'На 2,5 секунды замедляет корабль на 30%.'}
+};
+const elementalShooters={
+  '1:0':'electric','6:0':'fire','8:0':'electric','9:0':'poison','13:1':'fire','15:0':'poison'
+};
+function shotEffect(kind){return kind.effect??elementalShooters[kind.zoneFire+':'+kind.wing];}
 function zoneBolt(o,x,y,angle,speed,extra={}){
   speed*=distancePressure()**.48;
-  bolts.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,color:o.kind.color,...extra});
+  const effect=shotEffect(o.kind);
+  bolts.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,effect,color:projectileEffects[effect]?.color??o.kind.color,...extra});
 }
 function zoneWarning(o,x,y,angle,wait,type,extra={}){
-  zoneWarnings.push({x,y,angle,wait,type,color:o.kind.color,...extra});
+  const effect=type!=='ray'?shotEffect(o.kind):undefined;
+  zoneWarnings.push({x,y,angle,wait,type,effect,color:projectileEffects[effect]?.color??o.kind.color,...extra});
 }
 function fireWingAttack(o,heading,targetX,targetY){
   const x=o.x,y=o.y+13,zone=o.kind.zoneFire;
@@ -3024,7 +3064,7 @@ function updateZoneWarnings(dt){
       if(shot.active<=0)shot.done=true;
       continue;
     }
-    const source={kind:{color:shot.color}};
+    const source={kind:{color:shot.color,effect:shot.effect}};
     if(shot.type==='portal'){
       for(const offset of [-.24,0,.24])zoneBolt(source,shot.x,shot.y,shot.angle+offset,302);
     }else zoneBolt(source,shot.x,shot.y,shot.angle,shot.speed,{ice:shot.ice,r:shot.ice?5:7});
@@ -3155,19 +3195,61 @@ function drawMeleeWarning(o){
 function enemyHitDamage(){
   return Math.max(1,2*Math.floor(distance/enemyDamageStepKm));
 }
-function damage(amount=1){
-  if(player.hp<=0||player.hit>0||activeBonus?.id==='guard')return;
+function updateEffectHud(){
+  let visible=false;
+  for(const [kind,effect] of Object.entries(projectileEffects)){
+    const chip=effectChips[kind];
+    const left=player.effects[kind]??0;
+    chip.hidden=!left;
+    if(left){visible=true;setText(chip,effect.icon+' '+effect.name+' '+Math.ceil(left)+' с');}
+  }
+  ui.effectStatus.hidden=!visible;
+}
+const effectChips=Object.fromEntries(Object.entries(projectileEffects).map(([kind,effect])=>{
+  const chip=document.createElement('span');
+  chip.dataset.effect=kind;chip.style.setProperty('--effect-color',effect.color);
+  chip.hidden=true;ui.effectStatus.append(chip);
+  return [kind,chip];
+}));
+function tickPlayerEffects(dt){
+  for(const [kind,left] of Object.entries(player.effects)){
+    if(left>dt){player.effects[kind]=left-dt;continue;}
+    delete player.effects[kind];
+    if(kind==='poison'){
+      player.hp=Math.min(player.maxHp,player.hp+player.poisonLoss);
+      player.poisonLoss=0;
+      wave(player.x,player.y,projectileEffects.poison.color,55);
+    }
+    if(kind==='fire')damage(1,undefined,true);
+  }
+}
+function damage(amount=1,effect,sustained=false){
+  if(player.hp<=0||(!sustained&&player.hit>0)||activeBonus?.id==='guard')return;
   const screenLevel=wallet.levels[8];
   if(screenLevel&&time>=player.screenReady){
     player.screenReady=time+[0,42,37,32,27,22,19,16,13,12,11,10,9][screenLevel];player.hit=.42;
     wave(player.x,player.y,'#a4f5ff',76);return;
   }
+  if(effect==='poison'){
+    const loss=Math.min(amount,player.hp-1);
+    if(!player.effects.poison&&loss>0){
+      player.poisonLoss=loss;player.hp-=loss;player.repair=0;
+    }
+    if(player.poisonLoss>0)player.effects.poison=projectileEffects.poison.duration;
+    player.hit=1.25;
+    wave(player.x,player.y,projectileEffects.poison.color,60);sound('hit');
+    return;
+  }
   if(amount>=player.hp&&wallet.levels[12]&&!player.usedBackup){
-    player.usedBackup=true;player.hp=Math.min(player.maxHp,2+Math.floor((wallet.levels[12]-1)/2)+Math.max(0,wallet.levels[12]-8));player.hit=1.35;
+    player.usedBackup=true;player.hp=Math.min(player.maxHp-player.poisonLoss,2+Math.floor((wallet.levels[12]-1)/2)+Math.max(0,wallet.levels[12]-8));player.hit=1.35;
     flare(player.x,player.y,'#b8ffdf',100,.44);return;
   }
-  player.hp=Math.max(0,player.hp-amount);player.hit=1.25;player.repair=0;pilot.recovery=1;shake=.28;
-  sound(player.hp?'hit':'over');wave(player.x,player.y,'#78efe7',72);flare(player.x,player.y,'#78efe7',86,.28);
+  player.hp=Math.max(0,player.hp-amount);
+  if(!sustained)player.hit=1.25;
+  if(effect&&player.hp>0)player.effects[effect]=projectileEffects[effect].duration;
+  player.repair=0;pilot.recovery=1;shake=.28;
+  const color=projectileEffects[effect??(sustained?'fire':'')]?.color??'#78efe7';
+  sound(player.hp?'hit':'over');wave(player.x,player.y,color,72);flare(player.x,player.y,color,86,.28);
   burst(player.x,player.y,'#78efe7',22);
   if(!player.hp){
     updatePlayerStatus();
@@ -3432,7 +3514,7 @@ function updateBossBolt(b,dt){
   if(b.fragment>0){
     b.fragment-=dt;
     if(b.fragment<=0){
-      const heading=Math.atan2(b.vy,b.vx),origin={kind:{color:b.color}};
+      const heading=Math.atan2(b.vy,b.vx),origin={kind:{color:b.color,effect:b.effect}};
       for(const offset of [-.38,0,.38])zoneBolt(origin,b.x,b.y,heading+offset,255);
       b.dead=true;return;
     }
@@ -3538,20 +3620,21 @@ function finishBoss(){
   if(sector%zones.length===0)zoneOrder=shuffle(zoneOrder,previous);
   zoneTime=0;event=null;eventTime=0;queueEvent();
   announce('Босс побеждён · Щит восстановлен · '+currentZone().name,4);sectorBanner=3;noteStep=0;nextNote=0;enemyTimer=2;
-  player.hp=player.maxHp;player.repair=0;
+  player.hp=player.maxHp;player.repair=0;player.poisonLoss=0;player.effects={};
   wave(player.x,player.y,'#7bfff0',88);
 }
 function update(dt){
   time+=dt;zoneTime+=dt;distance+=dt*flightKilometersPerSecond;sectorBanner=Math.max(0,sectorBanner-dt);playMusic();
   const tier=distanceTier();
   if(tier>shownDistanceTier){shownDistanceTier=tier;announce('Дистанция '+numberFormat.format(tier*30000)+' км · Угроза '+(tier+1),4);enemyTimer=Math.min(enemyTimer,1.3);}
-  tickEvent(dt);updateCaches(dt);
+  tickEvent(dt);tickMedkit(dt);updateCaches(dt);
   transitionLeft=Math.max(0,transitionLeft-dt);if(!transitionLeft)transitionImage=null;
   noticeLeft=Math.max(0,noticeLeft-dt);ui.flightNotice.hidden=!noticeLeft;
   levelNoticeTime=Math.max(0,levelNoticeTime-dt);ui.levelNotice.hidden=!levelNoticeTime;
-  tickBonuses(dt);
+  tickBonuses(dt);tickPlayerEffects(dt);
+  if(mode==='over')return;
   const repairDelay=[0,35,29,23,19,15,13,11,9,8,7,6,5][wallet.levels[5]];
-  if(repairDelay&&player.hp<player.maxHp){
+  if(repairDelay&&player.hp<player.maxHp-player.poisonLoss){
     player.repair+=dt;
     if(player.repair>=repairDelay){player.hp++;player.repair=0;wave(player.x,player.y,'#7bfff0',55);}
   }
@@ -3589,7 +3672,7 @@ function update(dt){
   const oldX=player.x,oldY=player.y;
   const jammed=objects.some(o=>o.hp>0&&o.kind?.style==='jam'&&!(o.stunned>0)&&near(o,player,105));
   player.chill=Math.max(0,player.chill-dt);
-  const speed=(370+wallet.levels[4]*30)*(jammed?.64:1)*(player.chill>0?.76:1);
+  const speed=(370+wallet.levels[4]*30)*(jammed?.64:1)*(player.chill>0?.76:1)*(player.effects.electric?.7:1);
   player.x=clamp(player.x+dx/length*speed*dt,18,w-18);
   player.y=clamp(player.y+dy/length*speed*dt,Math.min(hudFloor(),h-25),h-25);
   const firing=keys.has('Space')||Boolean(aim)||touch.fire!==null||(androidEdition&&preferences.touchMode==='auto');
@@ -3636,7 +3719,7 @@ function update(dt){
     const step=field&&near(b,player,60+field*9)?dt*(1-field*.055):dt;
     b.x+=b.vx*step;b.y+=b.vy*step;
     updateBossBolt(b,dt);
-    if(!b.dead&&near(b,player,9+(b.r??5))){b.dead=true;if(b.ice)player.chill=.85;damage(b.fromBoss?1:enemyHitDamage());}
+    if(!b.dead&&near(b,player,9+(b.r??5))){b.dead=true;if(b.ice)player.chill=.85;damage(b.fromBoss?1:enemyHitDamage(),b.effect);}
   }
   muzzle=Math.max(0,muzzle-dt);
   for(const light of flashes)light.life-=dt;
@@ -4161,7 +4244,9 @@ function renderCollection(){
     const roster=zoneRosters[index];
     for(const kind of [...roster.shooters,roster.melee,roster.specialist]){
       const attack=kind.melee?meleeAttackNames[kind.melee]:kind.style?specialistAttackNames[kind.style]:localAttackNames[index][kind.wing];
-      cards.push(makeCollectionCard(kind.name,zone.name,kind.color,[attack],()=>ship(0,0,kind)));
+      const effect=projectileEffects[shotEffect(kind)];
+      const attacks=effect?[attack,effect.icon+' '+effect.name+' · '+effect.detail]:[attack];
+      cards.push(makeCollectionCard(kind.name,zone.name,kind.color,attacks,()=>ship(0,0,kind)));
     }
   }
   if(!showBosses&&selection==='all'){
@@ -4550,8 +4635,19 @@ function drawBossThreats(){
     ctx.globalAlpha=1;
   }
 }
+function drawMedkit(item){
+  const color='#8effa8',pulse=reducedMotion?0:(1+Math.sin(clock*6.5))*.5;
+  ctx.save();ctx.translate(item.x,item.y);
+  ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.globalAlpha=.72-pulse*.43;
+  ctx.beginPath();ctx.arc(0,0,15+pulse*10,0,Math.PI*2);ctx.stroke();
+  ctx.globalAlpha=1;
+  shape([[-10,-13],[10,-13],[14,-9],[14,9],[10,13],[-10,13],[-14,9],[-14,-9]],'#102c28',color);
+  ctx.fillStyle='#ddffe0';ctx.fillRect(-8,-2.5,16,5);ctx.fillRect(-2.5,-8,5,16);
+  ctx.restore();
+}
 function drawEventEffects(){
   for(const item of caches){
+    if(item.medkit){drawMedkit(item);continue;}
     const color=item.repair?'#83ffe1':item.crystal?'#e7a5ff':'#ffe995';
     ctx.save();ctx.translate(item.x,item.y);ctx.rotate(clock*.8);
     shape([[0,-10],[10,0],[0,10],[-10,0]],'#202742',color);
@@ -4627,7 +4723,14 @@ function render(){
       ctx.strokeStyle=b.color;ctx.globalAlpha=.42;ctx.lineWidth=3;
       ctx.beginPath();ctx.moveTo(b.x,b.y);ctx.lineTo(b.x-b.vx*.043,b.y-b.vy*.043);ctx.stroke();ctx.globalAlpha=1;
     }
-    ctx.fillStyle=b.color;ctx.beginPath();ctx.arc(b.x,b.y,b.r??5,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle=b.color;ctx.beginPath();
+    if(b.effect){
+      const r=b.r??5;
+      ctx.moveTo(b.x,b.y-r*1.5);ctx.lineTo(b.x+r,b.y);
+      ctx.lineTo(b.x,b.y+r*1.5);ctx.lineTo(b.x-r,b.y);ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle='#f9fff4';ctx.fillRect(b.x-1,b.y-2,2,4);
+    }else{ctx.arc(b.x,b.y,b.r??5,0,Math.PI*2);ctx.fill();}
   }
   for(const s of sparks){if(!inView(s.x,s.y,4))continue;ctx.globalAlpha=Math.min(1,s.life*3);ctx.fillStyle=s.color;ctx.fillRect(s.x,s.y,s.size??3,s.size??3);}
   ctx.font='700 16px Segoe UI, system-ui';ctx.textAlign='center';ctx.fillStyle=canvasAccent;
