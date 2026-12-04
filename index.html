@@ -1286,7 +1286,7 @@ html body #shop > article.hangar-workspace{
 <div class="flight-toolbar"><p id="prestigeStatus"></p><button id="prestigeOpen" disabled>Сброс прогресса</button></div><div id="settingsPanel" hidden><label class="theme-control"><input type="checkbox" id="spaceMotion" checked> Движение фона</label><button id="soundTest" type="button">Проверить звук</button>
 <label>Ширина панели <input id="hudWidth" type="range" min="70" max="100" step="5" value="100"><output id="hudWidthValue"></output></label>
 <label>Ширина меню <input id="menuWidth" type="range" min="70" max="100" step="5" value="100"><output id="menuWidthValue"></output></label>
-<label>Видимость панели <input id="hudAlpha" type="range" min="35" max="100" step="5" value="100"><output id="hudAlphaValue"></output></label><label>Толщина панели <input id="hudDensity" type="range" min="65" max="100" step="5" value="100"><output id="hudDensityValue"></output></label><label>Длина боковой шкалы <input id="railLength" type="range" min="20" max="100" step="5" value="100"><output id="railLengthValue"></output></label><label>Яркость шкалы <input id="railBrightness" type="range" min="25" max="140" step="5" value="100"><output id="railBrightnessValue"></output></label><label>Громкость музыки <input id="musicVolume" type="range" min="0" max="100" step="5" value="70"><output id="musicVolumeValue"></output></label>
+<label>Видимость панели <input id="hudAlpha" type="range" min="35" max="100" step="5" value="100"><output id="hudAlphaValue"></output></label><label>Толщина панели <input id="hudDensity" type="range" min="65" max="100" step="5" value="100"><output id="hudDensityValue"></output></label><label>Длина боковой шкалы <input id="railLength" type="range" min="20" max="100" step="5" value="100"><output id="railLengthValue"></output></label><label>Яркость шкалы <input id="railBrightness" type="range" min="25" max="140" step="5" value="100"><output id="railBrightnessValue"></output></label><label>Громкость музыки <input id="musicVolume" type="range" min="0" max="100" step="5" value="70"><output id="musicVolumeValue"></output></label><label>Громкость эффектов <input id="effectsVolume" type="range" min="0" max="100" step="5" value="100"><output id="effectsVolumeValue"></output></label>
 <details id="zoneMusicSettings">
   <summary>Музыка локаций · MIDI</summary>
   <label for="musicZone">Локация <select id="musicZone"></select></label>
@@ -1470,7 +1470,7 @@ const rand = (a,b) => a + Math.random()*(b-a);
 const clamp = (x,a,b) => Math.min(Math.max(x,a),b);
 const near = (a,b,r) => Math.hypot(a.x-b.x,a.y-b.y)<r;
 let rewards=[], rings=[], exhaustTimer=0, pilot, bank=0, shake=0;
-let audio, audioBus, muted=false, checkId=0;
+let audio, audioBus, effectsBus, muted=false, checkId=0;
 const clipUrls=new Map(), playing=new Set();
 try { muted=localStorage.getItem('asteroid-patrol-mute')==='1'; } catch {}
 function soundButton(){
@@ -1486,13 +1486,19 @@ function unlockSound(onReady){
     if(!audio){
       audio=new Audio();
       audioBus=audio.createGain();audioBus.gain.value=.8;audioBus.connect(audio.destination);
+      effectsBus=audio.createGain();effectsBus.connect(audioBus);updateEffectsVolume();
     }
     if(audio.state==='suspended')audio.resume().then(()=>onReady?.()).catch(()=>{});
     else onReady?.();
   } catch {}
 }
+function updateEffectsVolume(){
+  const level=preferences.effectsVolume/100;
+  if(effectsBus)effectsBus.gain.value=level;
+  for(const clip of playing)clip.volume=level;
+}
 function sound(type){
-  if(muted)return Promise.resolve(false);
+  if(muted||preferences.effectsVolume===0)return Promise.resolve(false);
   const tones={
     fire:[[540,180,.085,'triangle',0.175]],
     enemy:[[280,105,.13,'square',0.070]],
@@ -1512,7 +1518,7 @@ function sound(type){
     gain.gain.setValueAtTime(.001,at);
     gain.gain.exponentialRampToValueAtTime(volume,at+.013);
     gain.gain.exponentialRampToValueAtTime(.001,at+duration);
-    oscillator.connect(gain);gain.connect(audioBus);
+    oscillator.connect(gain);gain.connect(effectsBus);
     oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
     oscillator.start(at);oscillator.stop(at+duration);
   }
@@ -1544,6 +1550,7 @@ function playClip(type,tones){
       clipUrls.set(type,URL.createObjectURL(new Blob([wav],{type:'audio/wav'})));
     }
     const clip=new Audio(clipUrls.get(type));
+    clip.volume=preferences.effectsVolume/100;
     const done=()=>playing.delete(clip);
     clip.addEventListener('ended',done,{once:true});
     clip.addEventListener('error',done,{once:true});
@@ -1561,7 +1568,11 @@ function setMuted(value){
 function testSound(){
   const check=++checkId;
   setMuted(false);
-  ui.audioStatus.hidden=false;ui.audioStatus.textContent='Проверяю звук…';
+  ui.audioStatus.hidden=false;
+  if(preferences.effectsVolume===0){
+    ui.audioStatus.textContent='Громкость эффектов установлена на 0%.';unlockSound();return;
+  }
+  ui.audioStatus.textContent='Проверяю звук…';
   let started=false;
   const report=ok=>{
     if(check!==checkId||muted)return;
@@ -4920,10 +4931,10 @@ ui.themeSelect.onchange=()=>{
   setTheme(ui.themeSelect.value);
   try{localStorage.setItem('asteroid-patrol-theme',ui.themeSelect.value);}catch{}
 };
-let preferences={railBrightness:100,railLength:androidEdition?25:100,hudWidth:100,menuWidth:100,musicVolume:70,touchMode:null,hudAlpha:100,hudDensity:100,stickWidth:64,fireWidth:64,lowEffects:true};
+let preferences={railBrightness:100,railLength:androidEdition?25:100,hudWidth:100,menuWidth:100,musicVolume:70,effectsVolume:100,touchMode:null,hudAlpha:100,hudDensity:100,stickWidth:64,fireWidth:64,lowEffects:true};
 try{Object.assign(preferences,JSON.parse(localStorage.getItem('asteroid-patrol-custom-ui'))||{});}catch{}
 if(!['dual','drag','auto'].includes(preferences.touchMode))preferences.touchMode=preferences.showTouch===false?'drag':'dual';
-const customRanges={railBrightness:[25,140,'%'],railLength:[20,100,'%'],hudAlpha:[35,100,'%'],hudDensity:[65,100,'%'],hudWidth:[70,100,'%','--hud-span'],menuWidth:[70,100,'%','--menu-span'],musicVolume:[0,100,'%'],stickWidth:[48,112,'px','--stick-size'],fireWidth:[48,112,'px','--fire-size']};
+const customRanges={railBrightness:[25,140,'%'],railLength:[20,100,'%'],hudAlpha:[35,100,'%'],hudDensity:[65,100,'%'],hudWidth:[70,100,'%','--hud-span'],menuWidth:[70,100,'%','--menu-span'],musicVolume:[0,100,'%'],effectsVolume:[0,100,'%'],stickWidth:[48,112,'px','--stick-size'],fireWidth:[48,112,'px','--fire-size']};
 function applyCustomUI(){
   for(const [key,[min,max,unit,variable]] of Object.entries(customRanges)){
     const value=Number(preferences[key]);
@@ -4945,6 +4956,7 @@ for(const key of Object.keys(customRanges)){
   ui[key].oninput=()=>{
     preferences[key]=Number(ui[key].value);applyCustomUI();savePreferences();
     if(key==='musicVolume'&&musicBus&&mode==='play')musicBus.gain.value=musicLevel();
+    if(key==='effectsVolume')updateEffectsVolume();
   };
 }
 function applyControlPosition(){
