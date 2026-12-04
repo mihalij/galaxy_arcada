@@ -4940,5 +4940,5 @@ ui.settingsOpen.onclick=()=>{
   ui.settingsOpen.setAttribute("aria-expanded",String(reveal));
 };
 reset();refreshLaunchShip();setupZoneMusic();requestAnimationFrame(frame);
-if(location.protocol==='https:'&&'serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
+if(window.isSecureContext&&/^https?:$/.test(location.protocol)&&'serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
 </script></html>
