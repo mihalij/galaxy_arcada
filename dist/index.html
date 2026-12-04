@@ -1437,10 +1437,6 @@ ui.touchFire.onpointerup=ui.touchFire.onpointercancel=ui.touchFire.onlostpointer
   if(endControlDrag(event))return;
   if(touch.fire===event.pointerId){touch.fire=null;ui.touchFire.dataset.held='false';}
 };
-addEventListener('visibilitychange',()=>{
-  if(document.hidden&&mode==='play'){keys.clear();aim=null;setMode('paused');}
-});
-
 const rand = (a,b) => a + Math.random()*(b-a);
 const clamp = (x,a,b) => Math.min(Math.max(x,a),b);
 const near = (a,b,r) => Math.hypot(a.x-b.x,a.y-b.y)<r;
@@ -2421,7 +2417,7 @@ ui.shop.addEventListener('keydown',e=>{
 let best=0,runRecord=0,recordShown=false,recordToast=null,recordToastTimer=null,nextRecordSave=0;
 try { best=Math.max(0,Number(localStorage.getItem('asteroid-patrol-best'))||0); } catch {}
 wallet.cycleScore??=Math.min(best,100000);
-addEventListener('pagehide',saveRecord);
+
 const androidEdition=document.documentElement.dataset.platform==='android';
 const viewScale=androidEdition?.80:1;
 const asteroidInterval=androidEdition?1.65:1;
@@ -2634,7 +2630,7 @@ function hud(){
 function setMode(next){
   if(layoutEditing)setTouchLayout(false);
   mode=next;document.body.dataset.mode=next;
-  if(next!=='play')resetTouch();
+  if(next!=='play')clearFlightInput();
   ui.eventNotice.hidden=!event||next!=='play';
   if(next!=='play'){stopMusic();saveRecord();}
   ui.panel.hidden=next==='play';
@@ -2672,11 +2668,29 @@ addEventListener('keydown',e=>{
   }
   if(!controls.includes(e.code)||(e.code==='Space'&&e.target instanceof HTMLButtonElement))return;
   e.preventDefault();
-  if(e.code==='Escape'&&!e.repeat)toggle();
-  keys.add(e.code);
+  if(e.code==='Escape'){
+    if(!e.repeat)toggle();
+    return;
+  }
+  if(mode==='play')keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
-addEventListener('blur',()=>{keys.clear();aim=null;if(mode==='play')setMode('paused');});
+function clearFlightInput(){
+  keys.clear();
+  aim=null;
+  resetTouch();
+}
+function suspendFlight(){
+  if(mode==='play'){setMode('paused');return;}
+  clearFlightInput();
+  if(previewZone!==null)stopMusic();
+}
+addEventListener('blur',suspendFlight);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendFlight();});
+addEventListener('pagehide',()=>{
+  suspendFlight();
+  saveRecord();
+});
 function point(e){aim={x:e.clientX/viewScale,y:(e.clientY-(e.pointerType==='touch'?40:0))/viewScale,id:e.pointerId};}
 ui.sky.onpointerdown=e=>{if(mode==='play'&&!aim){ui.sky.setPointerCapture(e.pointerId);point(e);}};
 ui.sky.onpointermove=e=>{if(aim?.id===e.pointerId)point(e);};
