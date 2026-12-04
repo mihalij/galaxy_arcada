@@ -1,0 +1,111 @@
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+const { readFile, mkdtempDisposable } = require('node:fs/promises');
+const { createServer } = require('node:http');
+const { tmpdir } = require('node:os');
+const path = require('node:path');
+const { setTimeout: delay } = require('node:timers/promises');
+
+async function eventually(check, description) {
+  const end = Date.now() + 10000;
+  while (Date.now() < end) {
+    const value = await check();
+    if (value) return value;
+    await delay(80);
+  }
+  throw Error('Timed out: ' + description);
+}
+
+function connect(url) {
+  const socket = new WebSocket(url);
+  const ready = once(socket, 'open');
+  let id = 0;
+  async function send(method, params = {}) {
+    await ready;
+    const request = ++id;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        socket.removeEventListener('message', receive);
+        reject(Error('DevTools timeout: ' + method));
+      }, 5000);
+      function receive(event) {
+        const response = JSON.parse(event.data);
+        if (response.id !== request) return;
+        clearTimeout(timer);
+        socket.removeEventListener('message', receive);
+        if (response.error) reject(Error(response.error.message));
+        else resolve(response.result);
+      }
+      socket.addEventListener('message', receive);
+      socket.send(JSON.stringify({ id: request, method, params }));
+    });
+  }
+  async function evaluate(expression) {
+    const result = await send('Runtime.evaluate', { expression, returnByValue: true, userGesture: true });
+    if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+    return result.result.value;
+  }
+  return { send, evaluate, close: () => socket.close() };
+}
+
+async function main() {
+  const browserPath = process.env.BROWSER_PATH || 'google-chrome';
+  const assets = new Map([
+    ['index.html', 'text/html; charset=utf-8'], ['sw.js', 'text/javascript'],
+    ['app.webmanifest', 'application/manifest+json'], ['icon-192.png', 'image/png'], ['icon-512.png', 'image/png']
+  ]);
+  const dist = path.resolve(__dirname, '../dist');
+  const files = new Map(await Promise.all([...assets.keys()].map(async name=>[name,await readFile(path.join(dist,name))])));
+  const server = createServer((request, response) => {
+    const pathname = new URL(request.url, 'http://127.0.0.1').pathname;
+    const name = pathname === '/galaxy_arcada/' ? 'index.html' : pathname.replace(/^\/galaxy_arcada\//, '');
+    if (!files.has(name)) { response.writeHead(404).end(); return; }
+    response.writeHead(200, { 'Content-Type': assets.get(name) }).end(files.get(name));
+  });
+  const profile = await mkdtempDisposable(path.join(tmpdir(), 'asteroid-browser-'));
+  let browser, devtools;
+  try {
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const base = 'http://127.0.0.1:' + server.address().port + '/galaxy_arcada/';
+    let spawnError;
+    browser = spawn(browserPath, ['--headless=new','--remote-debugging-port=0','--no-first-run','--disable-gpu','--user-data-dir='+profile.path,base], { stdio:'ignore', windowsHide:true });
+    browser.on('error', error => { spawnError = error; });
+    const port = await eventually(async()=>{
+      if(spawnError)throw spawnError;
+      try{return (await readFile(path.join(profile.path,'DevToolsActivePort'),'utf8')).split(/\s/)[0];}catch{return null;}
+    },'browser startup');
+    const page = await eventually(async()=>{
+      const response = await fetch('http://127.0.0.1:'+port+'/json/list');
+      return (await response.json()).find(target=>target.url.startsWith(base));
+    },'game tab');
+    devtools = connect(page.webSocketDebuggerUrl);
+    const { evaluate, send } = devtools;
+    await eventually(()=>evaluate("typeof ui!=='undefined'&&Boolean(ui.go)"),'game initialization');
+    await evaluate("ui.go.click()");
+    await eventually(()=>evaluate("mode==='play'&&distance>0"),'flight start');
+    await send('Input.dispatchKeyEvent',{type:'keyDown',key:' ',code:'Space',windowsVirtualKeyCode:32});
+    await eventually(()=>evaluate('shots.length>0'),'player fire');
+    await send('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32});
+    await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    assert(await evaluate("mode==='paused'&&keys.size===0"),'Escape pauses and clears input');
+    await evaluate('ui.shopOpen.click();ui.tabUpgrades.click();ui.shopClose.focus()');
+    await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers:8});
+    assert(await evaluate("document.activeElement===ui.tabSkins"),'Shift+Tab wraps to the last visible hangar button');
+    await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    assert(await evaluate('ui.shop.hidden&&document.activeElement===ui.shopOpen'),'Escape closes the hangar and restores focus');
+    console.log('Browser smoke test passed: launch, fire, pause, and hangar keyboard controls.');
+  }finally{
+    devtools?.close();
+    if(browser?.pid&&browser.exitCode===null&&browser.signalCode===null){
+      const ended=once(browser,'exit');
+      browser.kill();
+      await ended;
+    }
+    server.closeAllConnections();
+    if(server.listening)await new Promise(resolve=>server.close(resolve));
+    await profile.remove();
+  }
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});

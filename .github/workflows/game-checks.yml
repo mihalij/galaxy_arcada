@@ -25,3 +25,5 @@ jobs:
           node-version: '24'
       - name: Test release assets
         run: node --test
+      - name: Play a smoke test in Chrome
+        run: node scripts/check-browser.cjs
