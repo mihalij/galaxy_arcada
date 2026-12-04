@@ -153,6 +153,16 @@ async function main() {
         return masks.size===3;
       }finally{ctx=original;}
     })()`),'Elemental projectiles have distinct silhouettes in the same color');
+    assert(await evaluate(`(()=>{
+      updateBossHud();
+      if(!ui.bossAttack.hidden)return false;
+      spawnBoss();updateBossHud();
+      if(ui.bossAttack.hidden||!ui.bossAttack.textContent.includes(bossWeapons[boss.weapon].name))return false;
+      fireBossWeapon();fireBossWeapon();updateBossHud();
+      const changed=ui.bossAttack.textContent.includes(bossCounterattacks[boss.weapon].name);
+      boss=null;updateBossHud();
+      return changed&&ui.bossAttack.hidden;
+    })()`),'The HUD shows alternating attacks during combat and hides the label outside combat');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
