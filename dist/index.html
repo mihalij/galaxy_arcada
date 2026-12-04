@@ -3018,9 +3018,9 @@ let zoneWarnings=[],shownDistanceTier=0;
 function distanceTier(){return Math.floor(distance/30000);}
 function distancePressure(){const tier=distanceTier();return 1+.17*tier/(1+tier*.045);}
 const projectileEffects={
-  poison:{name:'Яд',icon:'☣',color:'#80ee68',duration:5,detail:'Временно снимает деления щита. Через 5 секунд они восстанавливаются.'},
-  fire:{name:'Поджог',icon:'♨',color:'#ffad54',duration:2.5,detail:'Через 2,5 секунды снимает ещё одно деление щита.'},
-  electric:{name:'Разряд',icon:'ϟ',color:'#72d9ff',duration:2.5,detail:'На 2,5 секунды замедляет корабль на 30%.'}
+  poison:{name:'Яд',icon:'☣',color:'#80ee68',duration:5,detail:'Пузырь. Временно снимает деления щита. Через 5 секунд они восстанавливаются.'},
+  fire:{name:'Поджог',icon:'♨',color:'#ffad54',duration:2.5,detail:'Снаряд в форме пламени. Через 2,5 секунды снимает ещё одно деление щита.'},
+  electric:{name:'Разряд',icon:'ϟ',color:'#72d9ff',duration:2.5,detail:'Снаряд в форме молнии. На 2,5 секунды замедляет корабль на 30%.'}
 };
 const elementalShooters={
   '1:0':'electric','6:0':'fire','8:0':'electric','9:0':'poison','13:1':'fire','15:0':'poison'
@@ -4798,6 +4798,27 @@ function drawEventEffects(){
     ctx.setLineDash(live?[]:[6,8]);ctx.beginPath();ctx.moveTo(lightning.x,0);ctx.lineTo(lightning.x,h);ctx.stroke();ctx.setLineDash([]);
   }
 }
+function drawElementalBolt(b){
+  const radius=Math.max(6,b.r??5);
+  ctx.save();
+  ctx.translate(b.x,b.y);
+  ctx.rotate(Math.atan2(b.vy,b.vx)-Math.PI/2);
+  ctx.scale(radius,radius);
+  ctx.fillStyle=b.color;
+  if(b.effect==='poison'){
+    ctx.beginPath();ctx.ellipse(0,-.08,.85,1.18,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#142423';
+    ctx.beginPath();ctx.arc(-.28,-.48,.19,0,Math.PI*2);ctx.moveTo(.51,.18);ctx.arc(.27,.18,.24,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#efffce';ctx.beginPath();ctx.arc(-.23,-.52,.1,0,Math.PI*2);ctx.fill();
+  }else if(b.effect==='fire'){
+    shape([[0,1.25],[-.82,.46],[-.62,-.52],[-.22,-.13],[.03,-1.62],[.55,-.67],[.42,-.22],[.79,.02],[.68,.64]],b.color);
+    shape([[0,.89],[-.34,.4],[.07,-.65],[.38,.29]],'#fff0ae');
+  }else{
+    shape([[-.17,-1.53],[.76,-1.25],[.18,-.25],[.78,-.22],[-.33,1.48],[-.04,.26],[-.72,.23]],b.color);
+    shape([[.38,-1.17],[-.2,.03],[.22,.04],[-.1,.78],[.51,-.08],[.02,-.08]],'#f5fcff');
+  }
+  ctx.restore();
+}
 function render(){
   const zone=currentZone();
   drawBackground();
@@ -4860,14 +4881,10 @@ function render(){
       ctx.strokeStyle=b.color;ctx.globalAlpha=.42;ctx.lineWidth=3;
       ctx.beginPath();ctx.moveTo(b.x,b.y);ctx.lineTo(b.x-b.vx*.043,b.y-b.vy*.043);ctx.stroke();ctx.globalAlpha=1;
     }
-    ctx.fillStyle=b.color;ctx.beginPath();
-    if(b.effect){
-      const r=b.r??5;
-      ctx.moveTo(b.x,b.y-r*1.5);ctx.lineTo(b.x+r,b.y);
-      ctx.lineTo(b.x,b.y+r*1.5);ctx.lineTo(b.x-r,b.y);ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle='#f9fff4';ctx.fillRect(b.x-1,b.y-2,2,4);
-    }else{ctx.arc(b.x,b.y,b.r??5,0,Math.PI*2);ctx.fill();}
+    if(b.effect)drawElementalBolt(b);
+    else{
+      ctx.fillStyle=b.color;ctx.beginPath();ctx.arc(b.x,b.y,b.r??5,0,Math.PI*2);ctx.fill();
+    }
   }
   for(const s of sparks){if(!inView(s.x,s.y,4))continue;ctx.globalAlpha=Math.min(1,s.life*3);ctx.fillStyle=s.color;ctx.fillRect(s.x,s.y,s.size??3,s.size??3);}
   ctx.font='700 16px Segoe UI, system-ui';ctx.textAlign='center';ctx.fillStyle=canvasAccent;

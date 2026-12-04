@@ -137,6 +137,22 @@ async function main() {
     assert(await evaluate("!ui.hangarSearchEmpty.hidden"),'Search shows an empty state');
     await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
     assert(await evaluate('ui.shop.hidden&&document.activeElement===ui.shopOpen'),'Escape closes the hangar and restores focus');
+    assert(await evaluate(`(()=>{
+      const sample=document.createElement('canvas'),original=ctx;
+      sample.width=sample.height=40;ctx=sample.getContext('2d');
+      try{
+        const masks=new Set();
+        for(const effect of ['poison','fire','electric']){
+          ctx.clearRect(0,0,40,40);
+          drawElementalBolt({effect,color:'#eeeeee',x:20,y:20,vx:0,vy:1,r:8});
+          const pixels=ctx.getImageData(0,0,40,40).data;
+          const alpha=Array.from({length:1600},(_,i)=>Number(pixels[i*4+3]>128));
+          if(!alpha.includes(1))return false;
+          masks.add(alpha.join(''));
+        }
+        return masks.size===3;
+      }finally{ctx=original;}
+    })()`),'Elemental projectiles have distinct silhouettes in the same color');
     await checkOffline(devtools,base);
     await checkTouch(devtools,base);
     console.log('Browser smoke test passed: launch, fire, pause, hangar keyboard controls, offline play and mobile input.');
