@@ -154,6 +154,12 @@ async function main() {
       }finally{ctx=original;}
     })()`),'Elemental projectiles have distinct silhouettes in the same color');
     await checkOffline(devtools,base);
+    await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
+    await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
+    await evaluate("ui.go.click();distance=100;player.hp=1;player.hit=0;damage()");
+    await eventually(()=>evaluate("flightLogged&&flightHistory[0].distance===100"),'shorter flight recorded');
+    assert(await evaluate("bestDistance===5000&&ui.summaryBestDistance.textContent===('Рекорд '+numberFormat.format(5000)+' км')"),
+      'Shorter flight preserves the distance record');
     await checkTouch(devtools,base);
     console.log('Browser smoke test passed: launch, fire, pause, hangar keyboard controls, offline play and mobile input.');
   }finally{
