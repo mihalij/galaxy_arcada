@@ -1140,6 +1140,13 @@ html body #shop > article.hangar-workspace{
  #shop .hangar-inventory{gap:3px}
 }
 </style>
+<style id="flightSummaryStyle">
+#flightSummary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:6px 0 0}
+#flightSummary[hidden]{display:none}
+#flightSummary div{min-width:0;padding:4px 6px;border:1px solid var(--ui-dim);border-radius:4px;background:var(--ui-deep)}
+#flightSummary dt{font-size:clamp(10px,1.3vw,12px);color:var(--ui-muted)}
+#flightSummary dd{margin:0;color:var(--ui-focus);font-size:clamp(12px,1.6vw,16px);font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+</style>
 <style id="menuScrollStyle">
 :is(#panel > article,#hangarCatalog,#hangarPreview,#collection .collection-results){
  scrollbar-width:thin;
@@ -1251,7 +1258,7 @@ html body #shop > article.hangar-workspace{
   <div id="prestigeMeter" class="rail-track" role="progressbar" aria-label="Очки до сброса прогресса" aria-valuemin="0" aria-valuemax="100000" aria-valuenow="0"><div id="prestigeFill"></div></div>
   <span class="rail-score" id="prestigeScore">0</span>
 </div>
-<div id="panel"><article><div class="launch-hero"><div class="launch-copy"><small>КОСМИЧЕСКАЯ АРКАДА</small><h1 id="title">Астероидный патруль</h1><p id="description">Проведи истребитель через пояс астероидов. Уклоняйся от обломков и отбивай атаки вражеских кораблей.</p></div>
+<div id="panel"><article><div class="launch-hero"><div class="launch-copy"><small>КОСМИЧЕСКАЯ АРКАДА</small><h1 id="title">Астероидный патруль</h1><p id="description">Проведи истребитель через пояс астероидов. Уклоняйся от обломков и отбивай атаки вражеских кораблей.</p><dl id="flightSummary" hidden aria-label="Итоги вылета"><div><dt>Дистанция</dt><dd id="summaryDistance"></dd></div><div><dt>Противники</dt><dd id="summaryEnemies"></dd></div><div><dt>Боссы</dt><dd id="summaryBosses"></dd></div><div><dt>Астероиды</dt><dd id="summaryRocks"></dd></div><div><dt>Кредиты</dt><dd id="summaryCoins"></dd></div><div><dt>Кристаллы</dt><dd id="summaryCrystals"></dd></div></dl></div>
 <div class="launch-bay"><canvas id="launchPreview" width="360" height="185" aria-hidden="true"></canvas>
 <div class="launch-equipment"><span>Оружие<b id="launchWeapon"></b></span><span>Скин<b id="launchSkin"></b></span></div></div></div><div class="menu-actions"><button id="go">Взлететь</button><button id="shopOpen">Ангар</button><button id="collectionOpen" type="button" aria-haspopup="dialog">Коллекция</button><button id="settingsOpen" aria-expanded="false" aria-controls="settingsPanel">Настройки</button></div>
 <div class="theme-dock"><label class="theme-control" for="themeSelect">Цвет интерфейса</label><select id="themeSelect"><option value="violet">Фиолетовый</option><option value="cyan">Голубой</option><option value="amber">Янтарный</option><option value="jade">Нефритовый</option><option value="rose">Розовый</option><option value="mono">Графитовый</option><option value="coral">Коралловый</option><option value="arctic">Арктический</option><option value="forge">Ржавая сталь</option><option value="nova">Неоновая туманность</option><option value="solar">Солнечный ветер</option></select><div id="themeSwatches" role="group" aria-label="Образцы цветов интерфейса"></div></div>
@@ -1767,7 +1774,7 @@ function updateCaches(dt){
     }
     if(item.repair)player.hp=Math.min(player.maxHp-player.poisonLoss,player.hp+1);
     else {
-      if(item.crystal)wallet.crystals+=3;else wallet.coins+=5;
+      if(item.crystal)earnFlightLoot(0,3);else earnFlightLoot(5);
       saveWallet();rewards.push({x:item.x,y:item.y,text:item.crystal?'+3 💎':'+5 🪙',life:.9});
     }
   }
@@ -2431,7 +2438,21 @@ function resize(){
 }
 addEventListener('resize',resize);
 resize();
+let flightTotals;
+function earnFlightLoot(coins=0,crystals=0){
+  wallet.coins+=coins;wallet.crystals+=crystals;
+  flightTotals.coins+=coins;flightTotals.crystals+=crystals;
+}
+function updateFlightSummary(){
+  setText(ui.summaryDistance,numberFormat.format(Math.floor(distance))+' км');
+  for(const [key,value] of Object.entries(flightTotals)){
+    const label='summary'+key[0].toUpperCase()+key.slice(1);
+    setText(ui[label],numberFormat.format(value));
+  }
+}
 function reset(){
+  flightTotals={enemies:0,bosses:0,rocks:0,coins:0,crystals:0};
+  ui.flightSummary.hidden=true;
   medkitTimer=rand(33,58);
   debrisTimer=rand(53,78);shownDistanceTier=0;
   initialDifficulty=startingRank();levelNoticeTime=0;ui.levelNotice.hidden=true;
@@ -2627,10 +2648,12 @@ function hud(){
   ui.eventNotice.hidden=!event||mode!=='play';
   if(event)setText(ui.eventNotice,event.name+' · '+Math.ceil(eventTime)+' с. '+event.hint);
   updateBossHud();updatePrestige();
+  if(mode==='over')updateFlightSummary();
 }
 function setMode(next){
   if(layoutEditing)setTouchLayout(false);
   mode=next;document.body.dataset.mode=next;
+  ui.flightSummary.hidden=next!=='over';
   if(next!=='play')clearFlightInput();
   ui.eventNotice.hidden=!event||next!=='play';
   if(next!=='play'){stopMusic();saveRecord();}
@@ -2643,6 +2666,7 @@ function setMode(next){
     ui.title.textContent='Пауза';ui.description.textContent='Полёт приостановлен.';ui.go.textContent='Продолжить';
   }
   if(next==='over'){
+    updateFlightSummary();
     const score=currentScore();
     updateRecord();
     saveRecord();
@@ -3609,14 +3633,14 @@ function rewardEnemies(){
       if(o.kind===bonusCarrier)activateBonus();
       pilot.kills++;points+=o.kind.reward*15;
       const baseCoins=killCoins(o.kind.reward),coins=baseCoins+Math.floor(baseCoins*wallet.levels[13]*.15);
-      wallet.coins+=coins;
-      if(o.kind===bonusCarrier)wallet.crystals++;
+      flightTotals.enemies++;
+      earnFlightLoot(coins,Number(o.kind===bonusCarrier));
       gainExperience(Math.max(1,Math.floor((5+o.kind.reward)*.58)));saveWallet();
       rewards.push({x:o.x,y:o.y,text:'+'+coins+' 🪙',life:.9});
     }else{
-      points+=25;
+      points+=25;flightTotals.rocks++;
       if(Math.random()<.25){
-        wallet.coins++;
+        earnFlightLoot(1);
         saveWallet();
         sound('coin');
         rewards.push({x:o.x,y:o.y,text:'+1 🪙',life:.9});
@@ -3626,7 +3650,8 @@ function rewardEnemies(){
 }
 function finishBoss(){
   const defeated=boss,baseCoins=killCoins(40+sector*10),reward=baseCoins+Math.floor(baseCoins*wallet.levels[13]*.15);
-  wallet.coins+=reward;wallet.crystals+=6+Math.floor(sector*.7)+wallet.levels[crystalScanner];gainExperience(Math.floor((42+difficultyRank()*4)*.58));saveWallet();points+=(40+sector*10)*18;
+  flightTotals.bosses++;
+  earnFlightLoot(reward,6+Math.floor(sector*.7)+wallet.levels[crystalScanner]);gainExperience(Math.floor((42+difficultyRank()*4)*.58));saveWallet();points+=(40+sector*10)*18;
   burst(defeated.x,defeated.y,defeated.color,48);wave(defeated.x,defeated.y,defeated.color,110);flare(defeated.x,defeated.y,defeated.color,210,.62);sound('coin');
   rewards.push({x:defeated.x,y:defeated.y,text:'+'+reward+' 🪙',life:2});
   captureLocation();
