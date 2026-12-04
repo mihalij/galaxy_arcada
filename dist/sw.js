@@ -1,4 +1,4 @@
-const cacheName='asteroid-patrol-app-163';
+const cacheName='asteroid-patrol-app-164';
 const home=new URL('./',self.registration.scope).href;
 const assets=['app.webmanifest','icon-192.png','icon-512.png'].map(path=>new URL(path,home).href);
 self.addEventListener('install',event=>{
