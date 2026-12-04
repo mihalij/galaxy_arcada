@@ -1100,6 +1100,17 @@ html body #shop > article.hangar-workspace{
 #hangarCatalog{overflow:auto;overscroll-behavior:contain;padding:1px 3px 4px 1px;min-width:0;min-height:0}
 #shop #hangarCatalog .cards{grid-template-columns:repeat(auto-fit,minmax(min(176px,100%),1fr));gap:7px}
 #shop .card{min-width:0;overflow-wrap:anywhere}
+#hangarCatalog .card[hidden],#hangarSearchEmpty[hidden]{display:none}
+#shop .hangar-search{
+ position:sticky;top:0;z-index:1;display:grid;grid-template-columns:auto minmax(0,1fr);
+ align-items:center;gap:6px;padding:4px 6px;margin-bottom:6px;
+ color:var(--ui-focus);background:var(--ui-deep);border:1px solid var(--ui-dim);border-radius:5px;
+}
+#shop .hangar-search label{font-size:clamp(10px,1.3vw,13px)}
+#hangarSearch{width:100%;min-width:0;min-height:26px;padding:2px 4px;color:var(--ui-ink);background:var(--ui-dark);border:1px solid var(--ui-rim);border-radius:3px;font:inherit;font-size:clamp(10px,1.3vw,13px)}
+#hangarSearch:focus-visible{outline:2px solid var(--ui-focus);outline-offset:1px}
+#hangarSearchEmpty{color:var(--ui-muted);margin:7px 3px}
+@media(max-height:460px){#shop .hangar-search{position:static}}
 #shop .card .shop-card-actions{display:flex;flex-wrap:wrap;gap:4px}
 #shop .card .shop-card-actions button{margin:0;flex:1 1 auto;padding-inline:6px}
 #shop .card .shop-preview-button{
@@ -1310,7 +1321,7 @@ html body #shop > article.hangar-workspace{
    <nav class="shop-tabs" aria-label="Раздел ангара">
     <button id="tabArsenal" aria-pressed="true" aria-controls="arsenal">Оружие</button><button id="tabUpgrades" aria-pressed="false" aria-controls="upgrades">Прокачка</button><button id="tabSkins" aria-pressed="false" aria-controls="skins">Скины</button>
    </nav>
-   <div id="hangarCatalog"><div id="arsenal" class="cards"></div><div id="upgrades" class="cards" hidden></div><div id="skins" class="cards" hidden></div></div>
+   <div id="hangarCatalog"><div class="hangar-search"><label for="hangarSearch">Поиск</label><input id="hangarSearch" type="search" placeholder="Название или описание" autocomplete="off"></div><p id="hangarSearchEmpty" role="status" hidden>Ничего не найдено</p><div id="arsenal" class="cards"></div><div id="upgrades" class="cards" hidden></div><div id="skins" class="cards" hidden></div></div>
   </div>
   <aside id="hangarPreview" class="airframe-preview" aria-labelledby="shipPreviewHeading">
    <strong id="shipPreviewHeading" class="preview-heading" tabindex="-1">Ваш корабль</strong>
@@ -2352,6 +2363,7 @@ const shopPrice=base=>base?Math.ceil(base*1.6/5)*5:0;
 const killCoins=base=>Math.max(1,Math.floor(base*.45));
 function shopCard(container,label,description,action,disabled,onClick,color,onPreview){
   const card=document.createElement('div');card.className='card';
+  card.dataset.search=normalizeHangarText(label+' '+description);
   const heading=document.createElement('strong');heading.textContent=label;
   if(color){
     const swatch=document.createElement('span');swatch.className='swatch';swatch.style.backgroundColor=color;heading.prepend(swatch);
@@ -2370,13 +2382,30 @@ function shopCard(container,label,description,action,disabled,onClick,color,onPr
   }
   card.append(actions);container.append(card);
 }
+function normalizeHangarText(value){
+  return value.toLocaleLowerCase('ru').replaceAll('ё','е').trim();
+}
+function filterHangar(){
+  const terms=normalizeHangarText(ui.hangarSearch.value).split(/\s+/);
+  const section=shopSections.map(([,id])=>ui[id]).find(panel=>!panel.hidden);
+  let count=0;
+  for(const card of section.children){
+    card.hidden=!terms.every(term=>card.dataset.search.includes(term));
+    if(!card.hidden)count++;
+  }
+  ui.hangarSearchEmpty.hidden=count>0;
+}
+ui.hangarSearch.oninput=()=>{
+  filterHangar();
+  ui.hangarCatalog.scrollTop=0;
+};
 const shopSections=[['tabArsenal','arsenal'],['tabUpgrades','upgrades'],['tabSkins','skins']];
 for(const [button,section] of shopSections){
   ui[button].onclick=()=>{
     for(const [tab,panel] of shopSections){
       ui[tab].setAttribute('aria-pressed',String(tab===button));ui[panel].hidden=panel!==section;
     }
-    ui.hangarCatalog.scrollTop=0;
+    filterHangar();ui.hangarCatalog.scrollTop=0;
     previewShip();
   };
 }
@@ -2424,7 +2453,7 @@ function refreshShop(message=''){
         wallet.coins-=cost;wallet.levels[i]++;saveWallet();sound('coin');refreshShop('Улучшение установлено.');
       });
   });
-  ui.shopStatus.textContent=message;previewShip();refreshLaunchShip();hud();
+  filterHangar();ui.shopStatus.textContent=message;previewShip();refreshLaunchShip();hud();
   if(message){
     ui.hangarCatalog.scrollTop=scroll;
     const card=section?.children[cardIndex];
@@ -2437,11 +2466,11 @@ ui.previewEquipped.onclick=()=>{
   previewShip();
   ui.shipPreviewHeading.focus({preventScroll:true});
 };
-ui.shopOpen.onclick=()=>{unlockSound();refreshShop();ui.shop.hidden=false;ui.hangarCatalog.scrollTop=0;ui.panel.inert=true;ui.flightHud.inert=true;ui.shopClose.focus();};
+ui.shopOpen.onclick=()=>{unlockSound();ui.hangarSearch.value='';refreshShop();ui.shop.hidden=false;ui.hangarCatalog.scrollTop=0;ui.panel.inert=true;ui.flightHud.inert=true;ui.shopClose.focus();};
 ui.shopClose.onclick=()=>{ui.shop.hidden=true;ui.panel.inert=false;ui.flightHud.inert=false;ui.shopOpen.focus();};
 ui.shop.addEventListener('keydown',e=>{
   if(e.code!=='Tab')return;
-  const buttons=[...ui.shop.querySelectorAll('button:not(:disabled)')].filter(button=>button.getClientRects().length);
+  const buttons=[...ui.shop.querySelectorAll('button:not(:disabled),input:not(:disabled)')].filter(control=>control.getClientRects().length);
   const position=buttons.indexOf(document.activeElement);
   if(e.shiftKey&&position<=0){e.preventDefault();buttons.at(-1)?.focus();}
   else if(!e.shiftKey&&(position<0||position===buttons.length-1)){e.preventDefault();buttons[0]?.focus();}
@@ -2742,11 +2771,12 @@ ui.go.onclick=()=>{
 ui.pause.onclick=()=>{ui.pause.blur();toggle();};
 const controls=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD','Space','Escape'];
 addEventListener('keydown',e=>{
-  if(ui.prestigeDialog.open||ui.collection.open||e.target instanceof HTMLSelectElement||e.target instanceof HTMLInputElement)return;
+  if(ui.prestigeDialog.open||ui.collection.open)return;
   if(!ui.shop.hidden){
     if(e.code==='Escape'){e.preventDefault();ui.shopClose.click();}
     return;
   }
+  if(e.target instanceof HTMLSelectElement||e.target instanceof HTMLInputElement)return;
   if(!controls.includes(e.code)||(e.code==='Space'&&e.target instanceof HTMLButtonElement))return;
   e.preventDefault();
   if(e.code==='Escape'){
