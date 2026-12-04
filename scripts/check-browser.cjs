@@ -49,6 +49,37 @@ function connect(url) {
   return { send, evaluate, close: () => socket.close() };
 }
 
+async function checkOffline({send,evaluate},base){
+  await eventually(()=>evaluate('Boolean(navigator.serviceWorker?.controller)'), 'offline cache installation');
+  await send('Network.enable');
+  await send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+  try{
+    await send('Page.navigate',{url:base+'index.html?offline-smoke'});
+    await eventually(()=>evaluate("location.search==='?offline-smoke'&&typeof ui!=='undefined'"),
+      'cached /index.html with the network disabled');
+    await evaluate('ui.go.click()');
+    await eventually(()=>evaluate("mode==='play'&&distance>0"),'offline flight start');
+  }finally{
+    await send('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+  }
+}
+async function checkTouch({send,evaluate},base){
+  await send('Emulation.setDeviceMetricsOverride',{width:390,height:720,deviceScaleFactor:1,mobile:true});
+  await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:3});
+  await send('Page.navigate',{url:base+'?touch-smoke'});
+  await eventually(()=>evaluate("location.search==='?touch-smoke'&&typeof ui!=='undefined'"),'mobile game initialization');
+  assert(await evaluate("document.body.dataset.touch==='true'&&getComputedStyle(ui.touchSettings).display!=='none'"),
+    'Mobile browser exposes the touch settings');
+  await evaluate("ui.touchMode.value='auto';ui.touchMode.onchange();ui.go.click()");
+  await eventually(()=>evaluate('shots.length>0'),'mobile autofire');
+  assert(await evaluate("getComputedStyle(ui.touchFire).display==='none'"),'Autofire hides the fire button');
+  await evaluate("ui.pause.click();ui.touchMode.value='drag';ui.touchMode.onchange();ui.go.click()");
+  assert(await evaluate("getComputedStyle(ui.touchControls).display==='none'"),'Drag mode hides the joystick');
+  await evaluate("ui.pause.click();ui.touchMode.value='dual';ui.touchMode.onchange();ui.go.click()");
+  assert(await evaluate("getComputedStyle(ui.touchControls).display!=='none'&&getComputedStyle(ui.touchFire).display!=='none'"),
+    'Dual mode displays the joystick and fire button');
+}
+
 async function main() {
   const browserPath = process.env.BROWSER_PATH || 'google-chrome';
   const assets = new Map([
@@ -97,7 +128,9 @@ async function main() {
     assert(await evaluate("document.activeElement===ui.tabSkins"),'Shift+Tab wraps to the last visible hangar button');
     await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
     assert(await evaluate('ui.shop.hidden&&document.activeElement===ui.shopOpen'),'Escape closes the hangar and restores focus');
-    console.log('Browser smoke test passed: launch, fire, pause, and hangar keyboard controls.');
+    await checkOffline(devtools,base);
+    await checkTouch(devtools,base);
+    console.log('Browser smoke test passed: launch, fire, pause, hangar keyboard controls, offline play and mobile input.');
   }finally{
     devtools?.close();
     if(browser?.pid&&browser.exitCode===null&&browser.signalCode===null){
