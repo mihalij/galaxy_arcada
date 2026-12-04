@@ -1313,7 +1313,7 @@ html body #shop > article.hangar-workspace{
    <div id="hangarCatalog"><div id="arsenal" class="cards"></div><div id="upgrades" class="cards" hidden></div><div id="skins" class="cards" hidden></div></div>
   </div>
   <aside id="hangarPreview" class="airframe-preview" aria-labelledby="shipPreviewHeading">
-   <strong id="shipPreviewHeading" class="preview-heading">Ваш корабль</strong>
+   <strong id="shipPreviewHeading" class="preview-heading" tabindex="-1">Ваш корабль</strong>
    <canvas id="shipPreview" width="320" height="226" aria-hidden="true"></canvas>
    <div aria-live="polite"><strong id="previewName"></strong><p id="previewStyle"></p></div>
    <button id="previewEquipped" type="button" hidden>Текущий корабль</button>
@@ -2381,6 +2381,10 @@ for(const [button,section] of shopSections){
   };
 }
 function refreshShop(message=''){
+  const activeCard=document.activeElement?.closest('#hangarCatalog .card');
+  const section=activeCard?.parentElement;
+  const cardIndex=section?[...section.children].indexOf(activeCard):-1;
+  const scroll=ui.hangarCatalog.scrollTop;
   ui.balance.textContent=wallet.coins;
   ui.skinBalance.textContent=wallet.crystals;
   setText(ui.coins,wallet.coins);setText(ui.crystals,wallet.crystals);
@@ -2421,16 +2425,26 @@ function refreshShop(message=''){
       });
   });
   ui.shopStatus.textContent=message;previewShip();refreshLaunchShip();hud();
-  if(message)ui.shopClose.focus();
+  if(message){
+    ui.hangarCatalog.scrollTop=scroll;
+    const card=section?.children[cardIndex];
+    const tab=shopSections.find(([,id])=>ui[id]===section)?.[0];
+    const focus=card?.querySelector('button:not(:disabled)')??ui[tab]??ui.shopClose;
+    focus.focus({preventScroll:true});
+  }
 }
-ui.previewEquipped.onclick=()=>previewShip();
-ui.shopOpen.onclick=()=>{unlockSound();refreshShop();ui.shop.hidden=false;ui.hangarCatalog.scrollTop=0;ui.panel.inert=true;ui.shopClose.focus();};
-ui.shopClose.onclick=()=>{ui.shop.hidden=true;ui.panel.inert=false;ui.shopOpen.focus();};
+ui.previewEquipped.onclick=()=>{
+  previewShip();
+  ui.shipPreviewHeading.focus({preventScroll:true});
+};
+ui.shopOpen.onclick=()=>{unlockSound();refreshShop();ui.shop.hidden=false;ui.hangarCatalog.scrollTop=0;ui.panel.inert=true;ui.flightHud.inert=true;ui.shopClose.focus();};
+ui.shopClose.onclick=()=>{ui.shop.hidden=true;ui.panel.inert=false;ui.flightHud.inert=false;ui.shopOpen.focus();};
 ui.shop.addEventListener('keydown',e=>{
   if(e.code!=='Tab')return;
-  const buttons=[...ui.shop.querySelectorAll('button:not(:disabled)')];
-  if(e.shiftKey&&document.activeElement===buttons[0]){e.preventDefault();buttons.at(-1).focus();}
-  else if(!e.shiftKey&&document.activeElement===buttons.at(-1)){e.preventDefault();buttons[0].focus();}
+  const buttons=[...ui.shop.querySelectorAll('button:not(:disabled)')].filter(button=>button.getClientRects().length);
+  const position=buttons.indexOf(document.activeElement);
+  if(e.shiftKey&&position<=0){e.preventDefault();buttons.at(-1)?.focus();}
+  else if(!e.shiftKey&&(position<0||position===buttons.length-1)){e.preventDefault();buttons[0]?.focus();}
 });
 let best=0,runRecord=0,recordShown=false,recordToast=null,recordToastTimer=null,nextRecordSave=0;
 try { best=Math.max(0,Number(localStorage.getItem('asteroid-patrol-best'))||0); } catch {}
