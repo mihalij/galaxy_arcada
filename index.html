@@ -1147,6 +1147,15 @@ html body #shop > article.hangar-workspace{
 #flightSummary dt{font-size:clamp(10px,1.3vw,12px);color:var(--ui-muted)}
 #flightSummary dd{margin:0;color:var(--ui-focus);font-size:clamp(12px,1.6vw,16px);font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 </style>
+<style id="flightHistoryStyle">
+#flightHistory{margin-block:8px;padding:7px 9px;border:1px solid var(--ui-dim);border-radius:6px;background:var(--ui-deep)}
+#flightHistory summary{cursor:pointer;color:var(--ui-focus);font-size:13px;font-weight:750}
+#flightHistoryList{display:grid;gap:4px;padding:0;list-style:none;margin:6px 0 0}
+#flightHistoryList:empty{display:none}
+#flightHistoryList li{border-top:1px solid var(--ui-dim);padding:4px 0;color:var(--ui-muted);font-size:12px;line-height:1.35}
+#flightHistoryList strong{display:block;color:var(--ui-ink);font-variant-numeric:tabular-nums}
+#flightHistoryEmpty{font-size:12px;margin:6px 0 0}
+</style>
 <style id="menuScrollStyle">
 :is(#panel > article,#hangarCatalog,#hangarPreview,#collection .collection-results){
  scrollbar-width:thin;
@@ -1262,6 +1271,7 @@ html body #shop > article.hangar-workspace{
 <div class="launch-bay"><canvas id="launchPreview" width="360" height="185" aria-hidden="true"></canvas>
 <div class="launch-equipment"><span>Оружие<b id="launchWeapon"></b></span><span>Скин<b id="launchSkin"></b></span></div></div></div><div class="menu-actions"><button id="go">Взлететь</button><button id="shopOpen">Ангар</button><button id="collectionOpen" type="button" aria-haspopup="dialog">Коллекция</button><button id="settingsOpen" aria-expanded="false" aria-controls="settingsPanel">Настройки</button></div>
 <div class="theme-dock"><label class="theme-control" for="themeSelect">Цвет интерфейса</label><select id="themeSelect"><option value="violet">Фиолетовый</option><option value="cyan">Голубой</option><option value="amber">Янтарный</option><option value="jade">Нефритовый</option><option value="rose">Розовый</option><option value="mono">Графитовый</option><option value="coral">Коралловый</option><option value="arctic">Арктический</option><option value="forge">Ржавая сталь</option><option value="nova">Неоновая туманность</option><option value="solar">Солнечный ветер</option></select><div id="themeSwatches" role="group" aria-label="Образцы цветов интерфейса"></div></div>
+<details id="flightHistory"><summary>Журнал вылетов</summary><p id="flightHistoryEmpty">Завершённых вылетов пока нет.</p><ol id="flightHistoryList"></ol></details>
 <div class="flight-toolbar"><p id="prestigeStatus"></p><button id="prestigeOpen" disabled>Сброс прогресса</button></div><div id="settingsPanel" hidden><label class="theme-control"><input type="checkbox" id="spaceMotion" checked> Движение фона</label><button id="soundTest" type="button">Проверить звук</button>
 <label>Ширина панели <input id="hudWidth" type="range" min="70" max="100" step="5" value="100"><output id="hudWidthValue"></output></label>
 <label>Ширина меню <input id="menuWidth" type="range" min="70" max="100" step="5" value="100"><output id="menuWidthValue"></output></label>
@@ -2438,7 +2448,38 @@ function resize(){
 }
 addEventListener('resize',resize);
 resize();
-let flightTotals;
+let flightTotals,flightLogged=false;
+const flightHistoryKey='asteroid-patrol-flight-history',flightHistoryLimit=10;
+const historyStats=['score','distance','enemies','bosses','rocks','coins','crystals'];
+let flightHistory=[];
+try{
+  const saved=JSON.parse(localStorage.getItem(flightHistoryKey));
+  if(Array.isArray(saved))flightHistory=saved.filter(entry=>entry&&Number.isFinite(entry.at)&&
+    Math.abs(entry.at)<=8.64e15&&historyStats.every(key=>Number.isSafeInteger(entry[key])&&entry[key]>=0)).slice(0,flightHistoryLimit);
+}catch{}
+const flightDateFormat=new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'short'});
+function renderFlightHistory(){
+  ui.flightHistoryList.replaceChildren(...flightHistory.map(entry=>{
+    const row=document.createElement('li'),heading=document.createElement('strong');
+    const format=key=>numberFormat.format(entry[key]);
+    heading.textContent=flightDateFormat.format(entry.at)+' · '+format('score')+' очков';
+    row.append(heading,format('distance')+' км · Противники '+format('enemies')+
+      ' · Боссы '+format('bosses')+' · Астероиды '+format('rocks')+
+      ' · '+format('coins')+' 🪙 · '+format('crystals')+' 💎');
+    return row;
+  }));
+  ui.flightHistoryEmpty.hidden=flightHistory.length>0;
+}
+function recordFlight(){
+  if(mode!=='over'||flightLogged)return;
+  flightLogged=true;
+  flightHistory.unshift({at:Date.now(),score:currentScore(),distance:Math.floor(distance),...flightTotals});
+  flightHistory.length=Math.min(flightHistory.length,flightHistoryLimit);
+  try{localStorage.setItem(flightHistoryKey,JSON.stringify(flightHistory));}catch{}
+  if(ui.flightHistory.open)renderFlightHistory();
+}
+ui.flightHistory.ontoggle=()=>{if(ui.flightHistory.open)renderFlightHistory();};
+
 function earnFlightLoot(coins=0,crystals=0){
   wallet.coins+=coins;wallet.crystals+=crystals;
   flightTotals.coins+=coins;flightTotals.crystals+=crystals;
@@ -2451,7 +2492,7 @@ function updateFlightSummary(){
   }
 }
 function reset(){
-  flightTotals={enemies:0,bosses:0,rocks:0,coins:0,crystals:0};
+  flightTotals={enemies:0,bosses:0,rocks:0,coins:0,crystals:0};flightLogged=false;
   ui.flightSummary.hidden=true;
   medkitTimer=rand(33,58);
   debrisTimer=rand(53,78);shownDistanceTier=0;
@@ -2666,6 +2707,7 @@ function setMode(next){
     ui.title.textContent='Пауза';ui.description.textContent='Полёт приостановлен.';ui.go.textContent='Продолжить';
   }
   if(next==='over'){
+    queueMicrotask(recordFlight);
     updateFlightSummary();
     const score=currentScore();
     updateRecord();
