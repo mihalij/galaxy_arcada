@@ -137,28 +137,36 @@ function compose(cue){
   return Buffer.concat([chunk('MThd',header),...([conductor,...parts,drums].map(events=>track(events,total)))]);
 }
 
-const file=path.join(__dirname,'dist','index.html');
-let html=fs.readFileSync(file,'utf8');
-const destination=process.argv[2];
-if(destination)fs.mkdirSync(destination,{recursive:true});
-for(const [id,songs,prefix] of [
-  ['originalMidiSoundtrack',cues,''],
-  ['bossMidiSoundtrack',battles,'boss-']
-]){
-  const entries=songs.map((cue,index)=>{
-    const data=compose(cue);
-    const filename=prefix+String(index+1).padStart(2,'0')+'-'+cue[1]+'.mid';
-    if(destination)fs.writeFileSync(path.join(destination,filename),data);
-    return {name:cue[0],filename,data:data.toString('base64')};
-  });
-  const tagged='<script id="'+id+'" type="application/json">\n[\n'+entries.map(entry=>JSON.stringify(entry)).join(',\n')+'\n]\n</script>';
-  const marker='<script>\nconst ui =';
-  const start=html.indexOf('<script id="'+id+'"');
-  if(start>=0){
-    const end=html.indexOf('</script>',start)+'</script>'.length;
-    html=html.slice(0,start)+tagged+html.slice(end);
-  }else if(html.includes(marker))html=html.replace(marker,tagged+'\n'+marker);
-  else throw Error('Missing soundtrack insertion point');
+function soundtrackEntries(){
+  return [
+    ['originalMidiSoundtrack',cues,''],
+    ['bossMidiSoundtrack',battles,'boss-']
+  ].map(([id,songs,prefix])=>[id,songs.map((cue,index)=>({
+    name:cue[0],
+    filename:prefix+String(index+1).padStart(2,'0')+'-'+cue[1]+'.mid',
+    data:compose(cue).toString('base64')
+  }))]);
 }
-fs.writeFileSync(file,html);
-console.log('Wrote '+(cues.length+battles.length)+' original MIDI cues');
+
+function writeSoundtrack(destination){
+  const file=path.join(__dirname,'dist','index.html');
+  let html=fs.readFileSync(file,'utf8');
+  if(destination)fs.mkdirSync(destination,{recursive:true});
+  for(const [id,entries] of soundtrackEntries()){
+    if(destination){
+      for(const entry of entries)fs.writeFileSync(path.join(destination,entry.filename),Buffer.from(entry.data,'base64'));
+    }
+    const tagged='<script id="'+id+'" type="application/json">\n[\n'+entries.map(entry=>JSON.stringify(entry)).join(',\n')+'\n]\n</script>';
+    const marker='<script>\nconst ui =';
+    const start=html.indexOf('<script id="'+id+'"');
+    if(start>=0){
+      const end=html.indexOf('</script>',start)+'</script>'.length;
+      html=html.slice(0,start)+tagged+html.slice(end);
+    }else if(html.includes(marker))html=html.replace(marker,tagged+'\n'+marker);
+    else throw Error('Missing soundtrack insertion point');
+  }
+  fs.writeFileSync(file,html);
+  console.log('Wrote '+(cues.length+battles.length)+' original MIDI cues');
+}
+if(require.main===module)writeSoundtrack(process.argv[2]);
+module.exports={soundtrackEntries};
