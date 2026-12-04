@@ -69,13 +69,15 @@ async function main() {
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const base = 'http://127.0.0.1:' + server.address().port + '/galaxy_arcada/';
-    let spawnError;
-    browser = spawn(browserPath, ['--headless=new','--remote-debugging-port=0','--no-first-run','--disable-gpu','--user-data-dir='+profile.path,base], { stdio:'ignore', windowsHide:true });
+    let spawnError,stderr='';
+    browser = spawn(browserPath, ['--headless=new','--remote-debugging-port=0','--no-first-run','--disable-gpu','--user-data-dir='+profile.path,base], { stdio:['ignore','ignore','pipe'], windowsHide:true });
     browser.on('error', error => { spawnError = error; });
+    browser.stderr.on('data', chunk=>{stderr=(stderr+chunk).slice(-6000);});
     const port = await eventually(async()=>{
       if(spawnError)throw spawnError;
+      if(browser.exitCode!==null||browser.signalCode!==null)throw Error('Browser exited during startup: '+stderr);
       try{return (await readFile(path.join(profile.path,'DevToolsActivePort'),'utf8')).split(/\s/)[0];}catch{return null;}
-    },'browser startup');
+    },'browser startup ').catch(error=>{throw Error(error.message+'\n'+stderr);});
     const page = await eventually(async()=>{
       const response = await fetch('http://127.0.0.1:'+port+'/json/list');
       return (await response.json()).find(target=>target.url.startsWith(base));
