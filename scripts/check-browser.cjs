@@ -170,6 +170,21 @@ async function main() {
     await eventually(()=>evaluate("flightLogged&&flightHistory[0].distance===100"),'shorter flight recorded');
     assert(await evaluate("bestDistance===5000&&ui.summaryBestDistance.textContent===('Рекорд '+numberFormat.format(5000)+' км')"),
       'Shorter flight preserves the distance record');
+    assert(await evaluate(`(()=>{
+      const balance=wallet.coins,crystals=wallet.crystals,xp=wallet.xp,score=best,record=bestDistance,entries=flightHistory.length;
+      ui.collectionOpen.click();ui.collectionZone.value='7';renderCollection();
+      ui.collectionCards.querySelector('.practice-boss').click();
+      if(mode!=='play'||trainingBoss!==7||boss.weapon!==7||ui.collection.open)return false;
+      ui.pause.click();
+      if(getComputedStyle(ui.trainingExit).display==='none')return false;
+      ui.collectionOpen.click();
+      const disabled=ui.collectionCards.querySelector('.practice-boss').disabled;
+      ui.collectionClose.click();ui.go.click();
+      boss.hp=0;update(.02);
+      const safe=mode==='over'&&trainingWon&&ui.flightSummary.hidden&&wallet.coins===balance&&wallet.crystals===crystals&&wallet.xp===xp&&best===score&&bestDistance===record&&flightHistory.length===entries;
+      ui.go.click();
+      return disabled&&safe&&mode==='play'&&trainingBoss===null&&boss===null&&getComputedStyle(ui.trainingExit).display==='none';
+    })()`),'Boss training starts from the collection and leaves ordinary flight progress intact');
     await checkTouch(devtools,base);
     console.log('Browser smoke test passed: launch, fire, pause, hangar keyboard controls, offline play and mobile input.');
   }finally{

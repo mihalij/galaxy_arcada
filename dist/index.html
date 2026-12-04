@@ -1017,6 +1017,10 @@ html[data-platform=android] body #flightHud .boss-meter{height:clamp(8px,1.35vw,
  #flightHud #bossValue{grid-column:3;grid-row:1}
 }
 </style>
+<style id="trainingStyle">
+#panel #trainingExit[hidden],body[data-training=true] #panel .flight-toolbar{display:none}
+#collection .practice-boss{display:block;width:100%;margin-top:7px}
+</style>
 <style id="collectionStyle">
 #collection{
  inset:var(--menu-top,12px) 0 auto;margin:0 auto;width:min(860px,calc(100% - 18px));
@@ -1296,7 +1300,7 @@ html body #shop > article.hangar-workspace{
 </div>
 <div id="panel"><article><div class="launch-hero"><div class="launch-copy"><small>КОСМИЧЕСКАЯ АРКАДА</small><h1 id="title">Астероидный патруль</h1><p id="description">Проведи истребитель через пояс астероидов. Уклоняйся от обломков и отбивай атаки вражеских кораблей.</p><dl id="flightSummary" hidden aria-label="Итоги вылета"><div><dt>Дистанция</dt><dd id="summaryDistance"></dd><small id="summaryBestDistance"></small></div><div><dt>Противники</dt><dd id="summaryEnemies"></dd></div><div><dt>Боссы</dt><dd id="summaryBosses"></dd></div><div><dt>Астероиды</dt><dd id="summaryRocks"></dd></div><div><dt>Кредиты</dt><dd id="summaryCoins"></dd></div><div><dt>Кристаллы</dt><dd id="summaryCrystals"></dd></div></dl></div>
 <div class="launch-bay"><canvas id="launchPreview" width="360" height="185" aria-hidden="true"></canvas>
-<div class="launch-equipment"><span>Оружие<b id="launchWeapon"></b></span><span>Скин<b id="launchSkin"></b></span></div></div></div><div class="menu-actions"><button id="go">Взлететь</button><button id="shopOpen">Ангар</button><button id="collectionOpen" type="button" aria-haspopup="dialog">Коллекция</button><button id="settingsOpen" aria-expanded="false" aria-controls="settingsPanel">Настройки</button></div>
+<div class="launch-equipment"><span>Оружие<b id="launchWeapon"></b></span><span>Скин<b id="launchSkin"></b></span></div></div></div><div class="menu-actions"><button id="go">Взлететь</button><button id="trainingExit" type="button" hidden>Выйти из тренировки</button><button id="shopOpen">Ангар</button><button id="collectionOpen" type="button" aria-haspopup="dialog">Коллекция</button><button id="settingsOpen" aria-expanded="false" aria-controls="settingsPanel">Настройки</button></div>
 <div class="theme-dock"><label class="theme-control" for="themeSelect">Цвет интерфейса</label><select id="themeSelect"><option value="violet">Фиолетовый</option><option value="cyan">Голубой</option><option value="amber">Янтарный</option><option value="jade">Нефритовый</option><option value="rose">Розовый</option><option value="mono">Графитовый</option><option value="coral">Коралловый</option><option value="arctic">Арктический</option><option value="forge">Ржавая сталь</option><option value="nova">Неоновая туманность</option><option value="solar">Солнечный ветер</option></select><div id="themeSwatches" role="group" aria-label="Образцы цветов интерфейса"></div></div>
 <details id="flightHistory"><summary>Журнал вылетов</summary><p id="historyBestDistance" hidden></p><p id="flightHistoryEmpty">Завершённых вылетов пока нет.</p><ol id="flightHistoryList"></ol></details>
 <div class="flight-toolbar"><p id="prestigeStatus"></p><button id="prestigeOpen" disabled>Сброс прогресса</button></div><div id="settingsPanel" hidden><label class="theme-control"><input type="checkbox" id="spaceMotion" checked> Движение фона</label><button id="soundTest" type="button">Проверить звук</button>
@@ -2518,7 +2522,7 @@ function resize(){
 }
 addEventListener('resize',resize);
 resize();
-let flightTotals,flightLogged=false;
+let flightTotals,flightLogged=false,trainingBoss=null,trainingWon=false;
 const flightHistoryKey='asteroid-patrol-flight-history',flightHistoryLimit=10;
 const bestDistanceKey='asteroid-patrol-best-distance';
 const historyStats=['score','distance','enemies','bosses','rocks','coins','crystals'];
@@ -2549,7 +2553,7 @@ function renderFlightHistory(){
   setText(ui.historyBestDistance,'Рекорд дистанции · '+numberFormat.format(bestDistance)+' км');
 }
 function recordFlight(){
-  if(mode!=='over'||flightLogged)return;
+  if(mode!=='over'||flightLogged||trainingBoss!==null)return;
   flightLogged=true;
   const flown=Math.floor(distance);
   flightHistory.unshift({at:Date.now(),score:currentScore(),distance:flown,...flightTotals});
@@ -2576,7 +2580,8 @@ function updateFlightSummary(){
     setText(ui[label],numberFormat.format(value));
   }
 }
-function reset(){
+function reset(practice=null){
+  trainingBoss=practice;trainingWon=false;document.body.dataset.training=String(practice!==null);
   flightTotals={enemies:0,bosses:0,rocks:0,coins:0,crystals:0};flightLogged=false;
   ui.flightSummary.hidden=true;
   medkitTimer=rand(33,58);
@@ -2587,7 +2592,9 @@ function reset(){
   runRecord=best;recordShown=false;nextRecordSave=0;hideRecord();
   activeBonus=null;bonusLeft=bonusTotal=0;rareTimer=rareCarrierDelay();
   distance=eventTime=0;event=null;queueEvent();eventBag=shuffle(flightEvents,lastEvent);
-  zoneOrder=shuffle(zones.map((_,i)=>i),lastOpening);lastOpening=zoneOrder[0];
+  if(practice===null){
+    zoneOrder=shuffle(zones.map((_,i)=>i),lastOpening);lastOpening=zoneOrder[0];
+  }else zoneOrder=[practice];
   caches=[];lightning=null;bossHazards=[];transitionImage=null;transitionLeft=noticeLeft=0;ui.flightNotice.hidden=true;
   sector=0;zoneTime=0;boss=null;sectorBanner=3;noteStep=0;stopMusic();
   objects=[];shots=[];bolts=[];enemyMines=[];zoneWarnings=[];sparks=[];rewards=[];flashes=[];muzzle=0;
@@ -2690,6 +2697,7 @@ function showRecord(){
   recordToastTimer=setTimeout(hideRecord,4000);
 }
 function updateRecord(){
+  if(trainingBoss!==null)return;
   const score=currentScore();
   if(score>wallet.cycleScore){
     const ready=canPrestige();
@@ -2737,7 +2745,7 @@ function updateBossHud(){
   const percent=boss?clamp(boss.hp/boss.maxHp*100,0,100):clamp(zoneTime/bossArrival*100,0,100);
   if(ui.bossHud.dataset.phase!==phase){
     ui.bossHud.dataset.phase=phase;
-    setText(ui.bossLabel,boss?'Бой с боссом':'До босса');
+    setText(ui.bossLabel,boss?(trainingBoss===null?'Бой с боссом':'Тренировка'):'До босса');
     ui.bossMeter.setAttribute('aria-label',boss?'Здоровье босса':'До появления босса');
     setText(ui.bossAnnouncement,phase==='fight'?currentZone().boss+' появился':phase==='warning'?'Босс появится через пять секунд':'');
   }
@@ -2777,12 +2785,13 @@ function hud(){
   ui.eventNotice.hidden=!event||mode!=='play';
   if(event)setText(ui.eventNotice,event.name+' · '+Math.ceil(eventTime)+' с. '+event.hint);
   updateBossHud();updatePrestige();
-  if(mode==='over')updateFlightSummary();
+  if(mode==='over'&&trainingBoss===null)updateFlightSummary();
 }
 function setMode(next){
   if(layoutEditing)setTouchLayout(false);
   mode=next;document.body.dataset.mode=next;
-  ui.flightSummary.hidden=next!=='over';
+  ui.flightSummary.hidden=next!=='over'||trainingBoss!==null;
+  ui.trainingExit.hidden=next!=='paused'||trainingBoss===null;
   if(next!=='play')clearFlightInput();
   ui.eventNotice.hidden=!event||next!=='play';
   if(next!=='play'){stopMusic();saveRecord();}
@@ -2793,6 +2802,12 @@ function setMode(next){
   ui.pause.setAttribute('aria-label',next==='paused'?'Продолжить':'Пауза');
   if(next==='paused'){
     ui.title.textContent='Пауза';ui.description.textContent='Полёт приостановлен.';ui.go.textContent='Продолжить';
+  }
+  if(next==='over'&&trainingBoss!==null){
+    setText(ui.title,trainingWon?'Босс побеждён':'Тренировка окончена');
+    setText(ui.description,currentZone().boss+' · Тренировочный бой. Награды за него не начисляются.');
+    setText(ui.go,'Начать обычный вылет');
+    return;
   }
   if(next==='over'){
     queueMicrotask(recordFlight);
@@ -2814,6 +2829,18 @@ ui.go.onclick=()=>{
   if(starting){sound('start');announce('Маршрут открыт · '+currentZone().name);}
 };
 ui.pause.onclick=()=>{ui.pause.blur();toggle();};
+ui.trainingExit.onclick=()=>{
+  reset();setMode('menu');
+  setText(ui.title,'Астероидный патруль');
+  setText(ui.description,'Тренировка завершена. Можно начать обычный вылет.');
+  setText(ui.go,'Взлететь');ui.go.focus();
+};
+function startBossTraining(index){
+  if(mode==='play'||mode==='paused')return;
+  ui.collection.close();
+  reset(index);spawnBoss();setMode('play');unlockSound();
+  announce('Тренировка · '+currentZone().boss,3);
+}
 const controls=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD','Space','Escape'];
 addEventListener('keydown',e=>{
   if(ui.prestigeDialog.open||ui.collection.open)return;
@@ -3780,6 +3807,11 @@ function rewardEnemies(){
   }
 }
 function finishBoss(){
+  if(trainingBoss!==null){
+    boss=null;bolts=[];bossHazards=[];zoneWarnings=[];
+    trainingWon=true;setMode('over');hud();
+    return;
+  }
   const defeated=boss,baseCoins=killCoins(40+sector*10),reward=baseCoins+Math.floor(baseCoins*wallet.levels[13]*.15);
   flightTotals.bosses++;
   earnFlightLoot(reward,6+Math.floor(sector*.7)+wallet.levels[crystalScanner]);gainExperience(Math.floor((42+difficultyRank()*4)*.58));saveWallet();points+=(40+sector*10)*18;
@@ -3797,8 +3829,8 @@ function finishBoss(){
 function update(dt){
   time+=dt;zoneTime+=dt;distance+=dt*flightKilometersPerSecond;sectorBanner=Math.max(0,sectorBanner-dt);playMusic();
   const tier=distanceTier();
-  if(tier>shownDistanceTier){shownDistanceTier=tier;announce('Дистанция '+numberFormat.format(tier*30000)+' км · Угроза '+(tier+1),4);enemyTimer=Math.min(enemyTimer,1.3);}
-  tickEvent(dt);tickMedkit(dt);updateCaches(dt);
+  if(trainingBoss===null&&tier>shownDistanceTier){shownDistanceTier=tier;announce('Дистанция '+numberFormat.format(tier*30000)+' км · Угроза '+(tier+1),4);enemyTimer=Math.min(enemyTimer,1.3);}
+  if(trainingBoss===null){tickEvent(dt);tickMedkit(dt);updateCaches(dt);}
   transitionLeft=Math.max(0,transitionLeft-dt);if(!transitionLeft)transitionImage=null;
   noticeLeft=Math.max(0,noticeLeft-dt);ui.flightNotice.hidden=!noticeLeft;
   levelNoticeTime=Math.max(0,levelNoticeTime-dt);ui.levelNotice.hidden=!levelNoticeTime;
@@ -3818,7 +3850,7 @@ function update(dt){
   debrisTimer-=dt;
   if(debrisTimer<=0&&!boss&&(!event||event.enemies)){spawnDebrisField();debrisTimer=rand(62,107);}
   rockTimer-=dt;enemyTimer-=dt;player.hit-=dt;player.fire-=dt;
-  if(rockTimer<=0){
+  if(trainingBoss===null&&rockTimer<=0){
     const asteroid=rock(rand(25,w-25),-45);
     if(event?.id==='wind')asteroid.x=rand(-15,w*.72);
     if(event?.id==='lanes'){
@@ -3880,7 +3912,10 @@ function update(dt){
     if(boss.hp>0&&near(boss,player,boss.r+12))damage();
   }
   rewardEnemies();
-  if(boss&&boss.hp<=0&&player.hp>0)finishBoss();
+  if(boss&&boss.hp<=0&&player.hp>0){
+    finishBoss();
+    if(mode==='over')return;
+  }
   if(boss)updateBossHazards(dt);
   updateEnemyMines(dt);updateZoneWarnings(dt);
   for(const b of bolts.slice()){
@@ -4407,9 +4442,15 @@ function renderCollection(){
     if(selection!=='all'&&selection!==String(index))continue;
     if(showBosses){
       const alternate=bossCounterattacks[index];
-      cards.push(makeCollectionCard(zone.boss,zone.name,zone.color,
+      const card=makeCollectionCard(zone.boss,zone.name,zone.color,
         [bossWeapons[index].name,alternate.name+' — '+alternate.detail],
-        ()=>drawBoss({x:0,y:0,r:36,color:zone.color,weapon:index})));
+        ()=>drawBoss({x:0,y:0,r:36,color:zone.color,weapon:index}));
+      const practice=document.createElement('button');
+      practice.type='button';practice.className='practice-boss';practice.textContent='Тренировка';
+      practice.setAttribute('aria-label','Тренировочный бой · '+zone.boss);
+      practice.disabled=mode==='paused';
+      practice.onclick=()=>startBossTraining(index);
+      card.append(practice);cards.push(card);
       continue;
     }
     const roster=zoneRosters[index];
@@ -4434,7 +4475,7 @@ for(const [index,zone] of zones.entries()){
 }
 ui.collectionOpen.onclick=()=>{measureHud();renderCollection();ui.collection.showModal();};
 ui.collectionClose.onclick=()=>ui.collection.close();
-ui.collection.addEventListener('close',()=>ui.collectionOpen.focus());
+ui.collection.addEventListener('close',()=>{if(mode!=='play')ui.collectionOpen.focus();});
 ui.collectionBosses.onclick=()=>{if(collectionTab!=='boss'){collectionTab='boss';renderCollection();}};
 ui.collectionEnemies.onclick=()=>{if(collectionTab!=='enemy'){collectionTab='enemy';renderCollection();}};
 ui.collectionZone.onchange=renderCollection;
