@@ -182,8 +182,13 @@ async function main() {
       ui.collectionClose.click();ui.go.click();
       boss.hp=0;update(.02);
       const safe=mode==='over'&&trainingWon&&ui.flightSummary.hidden&&wallet.coins===balance&&wallet.crystals===crystals&&wallet.xp===xp&&best===score&&bestDistance===record&&flightHistory.length===entries;
+      const elapsed=ui.description.textContent.includes('Время боя 0:00');
+      ui.trainingRetry.click();
+      const retry=mode==='play'&&trainingBoss===7&&boss.weapon===7&&time===0&&ui.trainingRetry.hidden;
+      player.hp=1;player.hit=0;damage();
+      const repeatsAfterLoss=!ui.trainingRetry.hidden;
       ui.go.click();
-      return disabled&&safe&&mode==='play'&&trainingBoss===null&&boss===null&&getComputedStyle(ui.trainingExit).display==='none';
+      return disabled&&safe&&elapsed&&retry&&repeatsAfterLoss&&mode==='play'&&trainingBoss===null&&boss===null&&getComputedStyle(ui.trainingExit).display==='none';
     })()`),'Boss training starts from the collection and leaves ordinary flight progress intact');
     await checkTouch(devtools,base);
     console.log('Browser smoke test passed: launch, fire, pause, hangar keyboard controls, offline play and mobile input.');
