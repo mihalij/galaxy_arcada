@@ -1002,6 +1002,21 @@ html[data-platform=android] body #flightHud .boss-meter{height:clamp(8px,1.35vw,
  #flightHud #bonusFrame[data-kind=guard] [data-boost=guard]{background:Highlight;color:HighlightText}
 }
 </style>
+<style id="bossAttackStyle">
+#flightHud #bossAttack[hidden]{display:none}
+#flightHud #bossHud[data-phase=fight] .boss-info{
+ grid-template-columns:max-content minmax(0,1fr) minmax(0,1.12fr) max-content;
+}
+#flightHud #bossAttack{
+ min-width:0;color:var(--ui-focus);font-size:clamp(11px,1.25vw,15px);
+ font-weight:650;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+@media(max-width:580px){
+ #flightHud #bossHud[data-phase=fight] .boss-info{grid-template-columns:max-content minmax(0,1fr) max-content;row-gap:2px}
+ #flightHud #bossAttack{grid-column:1/-1;grid-row:2}
+ #flightHud #bossValue{grid-column:3;grid-row:1}
+}
+</style>
 <style id="collectionStyle">
 #collection{
  inset:var(--menu-top,12px) 0 auto;margin:0 auto;width:min(860px,calc(100% - 18px));
@@ -1263,7 +1278,7 @@ html body #shop > article.hangar-workspace{
   </div>
   </div>
   <div id="bossHud" class="boss-hud" data-phase="approach">
-    <div class="boss-info"><span id="bossLabel">До босса</span><strong id="bossName">Босс</strong><b id="bossValue">2:00</b></div>
+    <div class="boss-info"><span id="bossLabel">До босса</span><strong id="bossName">Босс</strong><span id="bossAttack" hidden></span><b id="bossValue">2:00</b></div>
     <div class="boss-meter" id="bossMeter" role="progressbar" aria-label="До появления босса" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <div id="bossFill"></div><span class="boss-marker" aria-hidden="true"></span>
     </div>
@@ -2728,7 +2743,10 @@ function updateBossHud(){
   }
   const bossName=(phase==='warning'?'⚠ ':'')+currentZone().boss;
   setText(ui.bossName,bossName);
-  const title=boss?(boss.attackName??bossWeapons[boss.weapon].name):'До появления босса';
+  const attack=boss?(boss.attackName??bossWeapons[boss.weapon].name):'';
+  ui.bossAttack.hidden=!boss;
+  if(boss)setText(ui.bossAttack,(boss.attackName?'Атака · ':'Готовит · ')+attack);
+  const title=attack||'До появления босса';
   if(ui.bossName.title!==title)ui.bossName.title=title;
   const seconds=Math.ceil(remaining);
   setText(ui.bossValue,boss?Math.ceil(percent)+'%':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'));
