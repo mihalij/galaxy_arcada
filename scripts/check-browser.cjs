@@ -706,6 +706,17 @@ async function main() {
         return middle>0&&rim>middle*2;
       }finally{ctx=previousCtx;}
     })()`),'The night-side shadow dims the affected ring arc');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,canvas=document.createElement('canvas');
+      canvas.width=240;canvas.height=120;ctx=canvas.getContext('2d');
+      try{
+        const world={ring:1,tint:'#b8d5ff'},light={x:-.84,y:0,z:.54};
+        drawPlanetMoon(120,60,30,world,0,light);
+        drawPlanetMoon(120,60,30,world,Math.PI,light);
+        const shade=ctx.getImageData(186,60,1,1).data[3],day=ctx.getImageData(54,60,1,1).data[3];
+        return shade>0&&day>shade*2&&ctx.globalAlpha===1;
+      }finally{ctx=previousCtx;}
+    })()`),'A moon dims behind the planet and stays lit on the star-facing side');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
