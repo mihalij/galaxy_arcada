@@ -1,0 +1,48 @@
+html[data-platform=android]{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html[data-platform=android] #flightHud{border-width:3px;padding:4px 5px 5px}
+html[data-platform=android] #flightHud .hud-brand{display:none}
+html[data-platform=android] #flightHud .hud-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) 31px 31px;gap:3px;align-items:stretch}
+html[data-platform=android] #flightHud .hud-readouts,html[data-platform=android] #flightHud .hud-controls{display:contents}
+html[data-platform=android] #flightHud .hud-stat,html[data-platform=android] #flightHud .hud-chip{padding:3px;min-width:0;gap:1px;line-height:1.04}
+html[data-platform=android] #flightHud .hud-stat b,html[data-platform=android] #flightHud .hud-chip b{font-size:clamp(12px,3.8vw,20px);line-height:1.06;font-variant-numeric:tabular-nums}
+html[data-platform=android] #flightHud .hud-stat>span,html[data-platform=android] #flightHud .hud-distance>span,html[data-platform=android] #flightHud .hud-chip small{font-size:clamp(8px,2.4vw,11px);line-height:1.1;letter-spacing:0}
+html[data-platform=android] #flightHud .hud-distance{gap:1px}
+html[data-platform=android] #flightHud #roundLabel{display:none}
+html[data-platform=android] #flightHud #record{font-size:8px}
+html[data-platform=android] #flightHud .record-line{margin-top:0}
+html[data-platform=android] #flightHud .hud-controls button{min-width:0;width:31px;min-height:32px;padding:1px;font-size:12px}
+html[data-platform=android] #flightHud .hud-telemetry{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin-top:3px}
+html[data-platform=android] #flightHud .hud-telemetry .status-frame{min-height:32px;padding:2px 4px;gap:2px 3px}
+html[data-platform=android] #flightHud .hud-telemetry .shield-frame{grid-template-columns:19px 1fr auto}
+html[data-platform=android] #flightHud .shield-icon{width:19px;height:24px}
+html[data-platform=android] #flightHud .shield-icon::after{inset:3px}
+html[data-platform=android] #flightHud .shield-frame #shield,html[data-platform=android] #flightHud #pilotLevel{font-size:15px}
+html[data-platform=android] #flightHud .shield-frame #shieldPips span{height:4px}
+html[data-platform=android] #flightHud .status-frame strong,html[data-platform=android] #flightHud #xpRemaining,html[data-platform=android] #flightHud #bonusName{font-size:10px;line-height:1.05}
+html[data-platform=android] #flightHud #xpMeter,html[data-platform=android] #flightHud #bonusGauge{height:3px}
+html[data-platform=android] #flightHud #bonusTime{font-size:13px}
+html[data-platform=android] #flightHud .hud-telemetry .bonus-frame{grid-row:1;grid-column:3}
+html[data-platform=android] #flightHud .hud-telemetry .boss-hud{grid-row:2;grid-column:1/-1;margin:0 auto}
+html[data-platform=android] #flightHud .boss-info{margin-bottom:3px}
+html[data-platform=android] #flightHud #bossName,html[data-platform=android] #flightHud #bossValue{font-size:11px}
+html[data-platform=android] #flightHud .boss-meter{height:4px}
+html[data-platform=android] #flightHud .boss-marker{width:7px;height:7px;top:-2px;right:-2px}
+html[data-platform=android] #flightHud .hud-notices{top:calc(100% + 4px);gap:3px}
+html[data-platform=android] #flightHud .hud-notices>div{font-size:11px;padding:4px 6px}
+html[data-platform=android] #touchStick,html[data-platform=android] #touchFire{width:clamp(61px,17vw,80px);bottom:max(9px,env(safe-area-inset-bottom))}
+html[data-platform=android] #touchFire{font-size:12px}
+html[data-platform=android] #panel,html[data-platform=android] #shop{padding:9px}
+html[data-platform=android] #panel article,html[data-platform=android] #shop article{border-width:5px;padding:13px 15px;max-height:calc(100dvh - 24px)}
+html[data-platform=android] #panel h1{font-size:clamp(26px,7vw,35px);margin:7px 0}
+html[data-platform=android] #panel p,html[data-platform=android] #shop p,html[data-platform=android] #panel .theme-control{font-size:12px;line-height:1.28;margin:7px 0}
+html[data-platform=android] #panel button,html[data-platform=android] #shop button,html[data-platform=android] #themeSelect{font-size:12px;min-height:34px;padding:5px 7px;margin:3px 4px 2px 0}
+html[data-platform=android] #shop .cards{grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:5px}
+html[data-platform=android] #shop .card{padding:7px;gap:4px}
+html[data-platform=android] #shop .card strong,html[data-platform=android] #previewName{font-size:13px}
+html[data-platform=android] #shop .airframe-preview{grid-template-columns:82px 1fr;gap:5px;margin:5px 0;padding:2px 5px}
+html[data-platform=android] #shipPreview{width:82px;height:50px}
+@media(orientation:landscape){
+ html[data-platform=android] #flightHud .hud-telemetry{grid-template-columns:90px 107px minmax(0,1fr) 100px}
+ html[data-platform=android] #flightHud .hud-telemetry .boss-hud{grid-row:1;grid-column:3}
+ html[data-platform=android] #flightHud .hud-telemetry .bonus-frame{grid-column:4}
+}
