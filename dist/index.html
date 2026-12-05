@@ -4523,6 +4523,24 @@ function ship(x,y,kind=null){
   drawFactionArmor(kind,hull);
   ctx.restore();
 }
+function drawRockFractures(radius,damage){
+  const r=radius;
+  ctx.beginPath();
+  ctx.moveTo(-r*.45,-r*.36);ctx.lineTo(-r*.18,-r*.24);
+  ctx.lineTo(-r*.09,r*.04);ctx.lineTo(r*.22,r*.12);ctx.lineTo(r*.42,r*.39);
+  if(damage>=.34){
+    ctx.moveTo(-r*.09,r*.04);ctx.lineTo(-r*.28,r*.24);ctx.lineTo(-r*.27,r*.49);
+  }
+  if(damage>=.66){
+    ctx.moveTo(r*.22,r*.12);ctx.lineTo(r*.32,-r*.15);ctx.lineTo(r*.51,-r*.28);
+    ctx.moveTo(-r*.18,-r*.24);ctx.lineTo(r*.02,-r*.42);ctx.lineTo(r*.08,-r*.56);
+  }
+  ctx.lineJoin='round';ctx.lineCap='round';
+  ctx.strokeStyle='#160c17';ctx.lineWidth=2.8+damage*2;ctx.stroke();
+  ctx.strokeStyle=damage>=.66?'#ffbf83':'#ffe1b3';
+  ctx.globalAlpha*=.5+damage*.5;
+  ctx.lineWidth=1+damage*.65;ctx.stroke();
+}
 function drawRock(o){
   ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.a);
   const p=o.palette??rockTypes[0],r=o.r;
@@ -4556,6 +4574,7 @@ function drawRock(o){
   }
   ctx.beginPath();edge.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
   ctx.strokeStyle=p.rim;ctx.lineWidth=1.2;ctx.stroke();
+  if(o.maxHp>0&&o.hp<o.maxHp)drawRockFractures(r,clamp(1-o.hp/o.maxHp,0,1));
   ctx.restore();
 }
 const decor=Array.from({length:9},(_,i)=>({...rock(0,0),u:[.12,.84,.21,.92,.72,.07,.37,.63,.95][i],v:[.15,.21,.77,.68,.9,.55,.31,.52,.36][i]}));

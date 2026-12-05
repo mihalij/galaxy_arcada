@@ -348,6 +348,27 @@ async function main() {
           alpha(trail,48,63)>0&&alpha(straight,48,63)===0&&alpha(orb,52,48)>200&&alpha(wave,28,47)>0;
       }finally{ctx=previousCtx;}
     })()`),'Player shots follow their direction and have distinct projectile silhouettes');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,canvas=document.createElement('canvas');
+      canvas.width=canvas.height=96;ctx=canvas.getContext('2d');
+      try{
+        const model={x:48,y:48,a:0,r:36,edge:Array(8).fill(.93),palette:rockTypes[0],maxHp:10};
+        const render=hp=>{
+          ctx.clearRect(0,0,96,96);drawRock({...model,hp});
+          return ctx.getImageData(0,0,96,96).data;
+        };
+        const intact=render(10),light=render(8),critical=render(2);
+        const changedPixels=image=>{
+          let count=0;
+          for(let offset=0;offset<image.length;offset+=4){
+            if(Math.abs(image[offset]-intact[offset])>30)count++;
+          }
+          return count;
+        };
+        return changedPixels(light)>25&&changedPixels(critical)>changedPixels(light)*1.5&&
+          ctx.globalAlpha===1&&ctx.getTransform().isIdentity;
+      }finally{ctx=previousCtx;}
+    })()`),'Asteroid fractures branch as durability drops without changing the canvas state');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
