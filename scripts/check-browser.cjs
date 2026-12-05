@@ -112,8 +112,11 @@ async function checkAndroidLayout({send,evaluate},url){
   }
   await send('Page.bringToFront');
   await eventually(()=>evaluate("!document.hidden&&document.hasFocus()"),'Android page focus');
-  await evaluate("ui.touchMode.value='auto';ui.touchMode.onchange();ui.go.click()");
-  await eventually(()=>evaluate("mode==='play'&&pilot.shots>0&&getComputedStyle(ui.touchFire).display==='none'"),'Android centered stick with autofire');
+  assert(await evaluate(`(()=>{
+    ui.touchMode.value='auto';ui.touchMode.onchange();ui.go.click();
+    update(1/60);
+    return mode==='play'&&pilot.shots>0&&getComputedStyle(ui.touchFire).display==='none';
+  })()`),'The Android centered stick fires during the first flight step');
 }
 
 async function main() {
@@ -209,6 +212,27 @@ async function main() {
       ui.shopClose.click();
       return reset;
     })()`),'Hangar comparison renders both ships and leaves the equipped skin and balance intact');
+    assert(await evaluate(`(()=>{
+      const index=skins.findIndex(skin=>skin.name==='Гранатовый скат');
+      if(index<0||skins.length!==skinStyles.length||skins.length!==skinHulls.length)return false;
+      ui.shopOpen.click();ui.tabSkins.click();
+      const card=ui.skins.children[index];
+      const preview=card.querySelector('button');
+      if(!card.textContent.includes('золотые решётки')||!preview)return false;
+      previewShip(wallet.weapon,index);
+      const canvas=ui.shipPreview;
+      const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+      let gold=0,red=0;
+      for(let offset=0;offset<pixels.length;offset+=4){
+        if(pixels[offset+3]<120)continue;
+        if(pixels[offset]>210&&pixels[offset+1]>175&&pixels[offset+2]<175)gold++;
+        if(pixels[offset]>210&&pixels[offset+1]<165)red++;
+      }
+      const result=ui.previewName.textContent.includes('Гранатовый скат')&&
+        skinHulls[index].hull.some(([x,y])=>x===43&&y===-24)&&gold>40&&red>40;
+      ui.shopClose.click();
+      return result;
+    })()`),'The Garnet Ray has its own hangar card, swept hull, and two-tone paint');
     await evaluate('ui.shopOpen.click();ui.tabUpgrades.click();ui.shopClose.focus()');
     await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers:8});
     assert(await evaluate("document.activeElement===ui.hangarSearch"),'Shift+Tab wraps to the last visible hangar control');
