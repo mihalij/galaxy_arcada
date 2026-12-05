@@ -4066,6 +4066,7 @@ function impact(shot,target){
   if(shot.pierce<=0)shot.dead=true;
   if(target.shielded){wave(target.x,target.y,target.kind.color,31,.2);return;}
   dealDamage(target,shot.damage);
+  if(!reducedMotion&&!economicalGraphics()&&sparks.length<170)burst(shot.x,shot.y,shot.color,4);
   if(shot.stun&&target.type==='enemy')target.stunned=Math.max(target.stunned??0,shot.stun);
   if(shot.cluster){
     shot.cluster=false;
@@ -5232,6 +5233,35 @@ function drawElementalBolt(b){
   }
   ctx.restore();
 }
+function drawPlayerShot(shot,showTrail){
+  const {x,y,vx,speed,color,radius,blast}=shot;
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(Math.atan2(vx,speed));
+  ctx.fillStyle=color;ctx.strokeStyle=color;
+  if(showTrail){
+    const length=clamp(speed*.043,17,50),width=blast?6:3;
+    ctx.globalAlpha=.36;
+    ctx.beginPath();ctx.moveTo(-width,0);ctx.lineTo(0,length);ctx.lineTo(width,0);
+    ctx.closePath();ctx.fill();ctx.globalAlpha=1;
+  }
+  if(radius>12){
+    ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.ellipse(0,0,radius,7,0,Math.PI,0);ctx.stroke();
+    ctx.fillStyle='#fffbec';ctx.fillRect(-2,-5,4,4);
+  }else if(blast||radius){
+    const size=radius||6;
+    ctx.beginPath();ctx.arc(0,0,size,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fffbec';
+    ctx.beginPath();ctx.arc(0,-size*.24,size*.43,0,Math.PI*2);ctx.fill();
+  }else{
+    const length=speed>800?18:12;
+    ctx.beginPath();ctx.moveTo(0,-length);ctx.lineTo(3,-2);ctx.lineTo(2,7);
+    ctx.lineTo(-2,7);ctx.lineTo(-3,-2);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#fffbec';ctx.fillRect(-1,-length+4,2,length+1);
+  }
+  ctx.restore();
+}
 function render(){
   const zone=currentZone();
   drawBackground();
@@ -5276,17 +5306,9 @@ function render(){
   if(boss){
     drawBoss();
   }
-  for(const s of shots){
-    if(!inView(s.x,s.y,32))continue;
-    ctx.fillStyle=s.color;
-    if(!reducedMotion&&!economicalGraphics()){
-      ctx.globalAlpha=.35;ctx.strokeStyle=s.color;ctx.lineWidth=s.blast?7:4;
-      ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x-s.vx*.028,s.y+s.speed*.035);ctx.stroke();ctx.globalAlpha=1;
-    }
-    if(s.radius>12){ctx.strokeStyle=s.color;ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(s.x,s.y,s.radius,7,0,Math.PI,0);ctx.stroke();}
-    else if(s.blast||s.radius){ctx.beginPath();ctx.arc(s.x,s.y,s.radius||6,0,Math.PI*2);ctx.fill();}
-    else ctx.fillRect(s.x-2,s.y-10,4,s.speed>800?25:16);
-    ctx.fillStyle='#fffbec';ctx.fillRect(s.x-1,s.y-5,2,7);
+  const showShotTrails=!reducedMotion&&!economicalGraphics();
+  for(const shot of shots){
+    if(inView(shot.x,shot.y,32))drawPlayerShot(shot,showShotTrails);
   }
   for(const b of bolts){
     if(!inView(b.x,b.y,16))continue;
