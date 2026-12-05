@@ -229,6 +229,15 @@ async function main() {
     assert(await evaluate("mode==='paused'&&flightHistory.length===1"),'Cancel keeps the current flight');
     await evaluate("ui.flightExit.click();ui.flightExitDialog.querySelector('[value=finish]').click()");
     await eventually(()=>evaluate("flightLogged&&flightHistory[0].distance===100"),'shorter flight recorded');
+    assert(await evaluate(`(()=>{
+      const [returned,defeated]=JSON.parse(localStorage.getItem(flightHistoryKey));
+      if(returned.end!=='returned'||defeated.end!=='shields')return false;
+      const {end,...legacy}=defeated;
+      if(!validFlightEntry(legacy))return false;
+      renderFlightHistory();
+      return ui.flightHistoryList.children[0].textContent.includes('Возврат по команде')&&
+        ui.flightHistoryList.children[1].textContent.includes('Щиты потеряны');
+    })()`),'Flight history distinguishes voluntary return from lost shields and accepts old entries');
     assert(await evaluate("bestDistance===5000&&ui.summaryBestDistance.textContent===('Рекорд '+numberFormat.format(5000)+' км')"),
       'Shorter flight preserves the distance record');
     assert(await evaluate(`(()=>{

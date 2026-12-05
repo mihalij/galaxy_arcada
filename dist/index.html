@@ -2569,9 +2569,11 @@ resize();
 let flightTotals,flightLogged=false,trainingBoss=null,trainingWon=false;
 const flightHistoryKey='asteroid-patrol-flight-history',flightHistoryLimit=10;
 const bestDistanceKey='asteroid-patrol-best-distance';
+const flightEndLabels=new Map([['returned','Возврат по команде'],['shields','Щиты потеряны']]);
 const historyStats=['score','distance','enemies','bosses','rocks','coins','crystals'];
 function validFlightEntry(entry){
   return entry&&Number.isFinite(entry.at)&&Math.abs(entry.at)<=8.64e15
+    &&(entry.end===undefined||flightEndLabels.has(entry.end))
     &&historyStats.every(key=>Number.isSafeInteger(entry[key])&&entry[key]>=0);
 }
 let flightHistory=[],bestDistance=0;
@@ -2589,7 +2591,8 @@ function renderFlightHistory(){
   ui.flightHistoryList.replaceChildren(...flightHistory.map(entry=>{
     const row=document.createElement('li'),heading=document.createElement('strong');
     const format=key=>numberFormat.format(entry[key]);
-    heading.textContent=flightDateFormat.format(entry.at)+' · '+format('score')+' очков';
+    const ending=flightEndLabels.get(entry.end);
+    heading.textContent=flightDateFormat.format(entry.at)+' · '+format('score')+' очков'+(ending?' · '+ending:'');
     row.append(heading,format('distance')+' км · Противники '+format('enemies')+
       ' · Боссы '+format('bosses')+' · Астероиды '+format('rocks')+
       ' · '+format('coins')+' 🪙 · '+format('crystals')+' 💎');
@@ -2599,11 +2602,11 @@ function renderFlightHistory(){
   ui.historyBestDistance.hidden=!bestDistance;
   setText(ui.historyBestDistance,'Рекорд дистанции · '+numberFormat.format(bestDistance)+' км');
 }
-function recordFlight(){
+function recordFlight(end){
   if(mode!=='over'||flightLogged||trainingBoss!==null)return;
   flightLogged=true;
   const flown=Math.floor(distance);
-  flightHistory.unshift({at:Date.now(),score:currentScore(),distance:flown,...flightTotals});
+  flightHistory.unshift({at:Date.now(),score:currentScore(),distance:flown,end,...flightTotals});
   if(flown>bestDistance){
     bestDistance=flown;
     try{localStorage.setItem(bestDistanceKey,String(bestDistance));}catch{}
@@ -2921,7 +2924,7 @@ function hud(){
   updateBossHud();updatePrestige();
   if(mode==='over'&&trainingBoss===null)updateFlightSummary();
 }
-function setMode(next){
+function setMode(next,flightEnd='shields'){
   if(layoutEditing)setTouchLayout(false);
   mode=next;document.body.dataset.mode=next;
   ui.flightSummary.hidden=next!=='over'||trainingBoss!==null;
@@ -2950,7 +2953,7 @@ function setMode(next){
     return;
   }
   if(next==='over'){
-    queueMicrotask(recordFlight);
+    queueMicrotask(()=>recordFlight(flightEnd));
     updateFlightSummary();
     const score=currentScore();
     updateRecord();
@@ -2977,7 +2980,7 @@ ui.flightExit.onclick=()=>{
 };
 ui.flightExitDialog.addEventListener('close',()=>{
   if(ui.flightExitDialog.returnValue!=='finish'||mode!=='paused'||trainingBoss!==null)return;
-  setMode('over');
+  setMode('over','returned');
   saveWallet();
   ui.go.focus();
 });
