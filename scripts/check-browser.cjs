@@ -754,6 +754,20 @@ async function main() {
           hull>200&&lights>0&&different>25&&ctx.getTransform().isIdentity;
       }finally{ctx=previousCtx;w=previousWidth;h=previousHeight;}
     })()`),'The derelict dock is painted only for the shipyards and has moving beacon highlights');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,canvas=document.createElement('canvas');
+      canvas.width=100;canvas.height=100;ctx=canvas.getContext('2d');
+      try{
+        const model={x:50,y:55,r:20,maxHp:12};
+        const pixel=(x,y)=>ctx.getImageData(x,y,1,1).data;
+        drawRockIntegrity({...model,hp:12});
+        if(pixel(39,29)[3])return false;
+        drawRockIntegrity({...model,hp:4});
+        const fill=pixel(39,29),empty=pixel(55,29),border=pixel(55,27);
+        return fill[0]>230&&fill[1]>160&&fill[2]<160&&empty[2]<155&&
+          border[0]<25&&ctx.globalAlpha===1;
+      }finally{ctx=previousCtx;}
+    })()`),'Damaged asteroids have a dark-backed integrity meter with an amber critical fill');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');

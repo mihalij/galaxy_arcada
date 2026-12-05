@@ -4710,6 +4710,17 @@ function drawRockFractures(radius,damage){
   ctx.globalAlpha*=.5+damage*.5;
   ctx.lineWidth=1+damage*.65;ctx.stroke();
 }
+function drawRockIntegrity(rock){
+  if(rock.hp<=0||rock.hp>=rock.maxHp)return;
+  const fraction=rock.hp/rock.maxHp;
+  const width=Math.max(16,rock.r*1.36),x=rock.x-width/2,y=rock.y-rock.r-7;
+  ctx.save();
+  ctx.fillStyle='#0c1123';ctx.fillRect(x-1,y-1,width+2,5);
+  ctx.fillStyle='#455572';ctx.fillRect(x,y,width,3);
+  ctx.fillStyle=fraction<=1/3?'#ffc181':'#b0e8ff';
+  ctx.fillRect(x,y,Math.max(2,width*fraction),3);
+  ctx.restore();
+}
 function drawRock(o){
   ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.a);
   const p=o.palette??rockTypes[0],r=o.r;
@@ -5822,7 +5833,7 @@ function render(){
     if(!inView(o.x,o.y,(o.r??20)+25))continue;
     if(o.type==='rock'){
       if(o.debris)drawDebris(o);else drawRock(o);
-      if(o.hp<o.maxHp){ctx.fillStyle='#849abf';ctx.fillRect(o.x-o.r*.68,o.y-o.r-5,o.r*1.36*o.hp/o.maxHp,2);}
+      drawRockIntegrity(o);
       continue;
     }
     drawMeleeWarning(o);if(o.kind.style)drawSpecialistEffects(o);
