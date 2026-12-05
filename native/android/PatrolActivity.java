@@ -16,12 +16,19 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.InputStream;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
+import org.json.JSONException;
 import java.util.Collections;
 
 public final class PatrolActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
     private static final int OPEN_GAME_FILE = 31;
+    private static final int SAVE_PROGRESS = 32;
+    private static final int MAX_BACKUP_BYTES = 64 * 1024;
     private WebView game;
+    private byte[] pendingBackupBytes;
     private ValueCallback<Uri[]> pendingFile;
 
     @Override public void onCreate(Bundle state) {
@@ -59,7 +66,10 @@ public final class PatrolActivity extends Activity {
         });
         game.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                return !request.getUrl().toString().startsWith(ORIGIN + "/");
+                return handleNavigation(view, request.getUrl(), request.isForMainFrame());
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return handleNavigation(view, Uri.parse(url), true);
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 if (!request.getUrl().toString().startsWith(ORIGIN + "/")) {
@@ -91,6 +101,61 @@ public final class PatrolActivity extends Activity {
         game.loadUrl(ORIGIN + "/index.html");
     }
 
+    private boolean handleNavigation(WebView view, Uri url, boolean mainFrame) {
+        if (url.toString().startsWith(ORIGIN + "/save-progress#")) {
+            if (mainFrame && isGamePage(view.getUrl())) saveProgress(url.getFragment());
+            return true;
+        }
+        return !url.toString().startsWith(ORIGIN + "/");
+    }
+
+    private void saveProgress(String json) {
+        if (pendingBackupBytes != null || json == null || json.length() > MAX_BACKUP_BYTES) return;
+        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > MAX_BACKUP_BYTES) {
+            reportBackup("Резервная копия слишком большая.");
+            return;
+        }
+        try {
+            JSONObject profile = new JSONObject(json);
+            if (!"asteroid-patrol".equals(profile.optString("game")) || profile.optInt("version") != 1) return;
+        } catch (JSONException exception) {
+            return;
+        }
+        Intent picker = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        picker.addCategory(Intent.CATEGORY_OPENABLE);
+        picker.setType("application/json");
+        picker.putExtra(Intent.EXTRA_TITLE, "asteroid-patrol-progress.json");
+        pendingBackupBytes = bytes;
+        try {
+            startActivityForResult(picker, SAVE_PROGRESS);
+        } catch (ActivityNotFoundException exception) {
+            pendingBackupBytes = null;
+            reportBackup("На устройстве недоступно окно сохранения файла.");
+        }
+    }
+
+    private void reportBackup(String message) {
+        if (game != null) {
+            game.evaluateJavascript("setText(ui.backupStatus," + JSONObject.quote(message) + ");", null);
+        }
+    }
+
+    private void writeBackup(Uri uri) {
+        byte[] bytes = pendingBackupBytes;
+        pendingBackupBytes = null;
+        if (bytes == null || uri == null || !"content".equals(uri.getScheme())) return;
+        try (OutputStream output = getContentResolver().openOutputStream(uri, "wt")) {
+            if (output == null) throw new IOException("No document stream");
+            output.write(bytes);
+            output.flush();
+        } catch (IOException | SecurityException exception) {
+            reportBackup("Не удалось сохранить резервную копию.");
+            return;
+        }
+        reportBackup("Резервная копия сохранена.");
+    }
+
     private boolean isGamePage(String url) {
         return (ORIGIN + "/index.html").equals(url) || (ORIGIN + "/").equals(url);
     }
@@ -103,8 +168,12 @@ public final class PatrolActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != OPEN_GAME_FILE) return;
         Uri uri = resultCode == RESULT_OK && data != null ? data.getData() : null;
+        if (requestCode == SAVE_PROGRESS) {
+            writeBackup(uri);
+            return;
+        }
+        if (requestCode != OPEN_GAME_FILE) return;
         completeFileSelection(uri != null && "content".equals(uri.getScheme()) ? new Uri[]{uri} : null);
     }
 
