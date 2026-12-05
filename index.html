@@ -28,6 +28,7 @@
 @media(min-width:950px){#flightHud .hud-difficulty{display:inline}}
 #flightHud .boss-hud{display:block;margin:7px auto 0;max-width:640px;--boss-color:#8de9ff}
 #flightHud .boss-hud[data-phase="warning"]{--boss-color:#ffd185}
+#flightHud .boss-hud[data-phase="warning"] #bossLabel{color:var(--boss-color);font-weight:850}
 #flightHud .boss-hud[data-phase="fight"]{--boss-color:#ff8c9f}
 #flightHud .boss-info{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px;margin-bottom:4px}
 #flightHud #bossName{display:block;color:#eef6ff;font-size:13px;font-weight:650}
@@ -1555,6 +1556,7 @@ function sound(type){
     hit:[[125,43,.27,'sawtooth',0.300]],
     rock:[[95,39,.2,'triangle',0.254]],
     coin:[[620,850,.10,'sine',0.254],[910,1260,.17,'sine',0.195,.075]],
+    bossWarning:[[330,270,.20,'triangle',0.17],[430,360,.32,'triangle',0.18,.24]],
     heal:[[440,660,.19,'sine',0.21],[660,990,.26,'triangle',0.13,.11]],
     start:[[250,395,.18,'triangle',0.156],[390,590,.20,'sine',0.187,.12]],
     over:[[370,170,.34,'triangle',0.214],[195,70,.46,'sine',0.292,.20]]
@@ -2866,8 +2868,10 @@ function updateBossHud(){
   const phase=boss?'fight':remaining<=5?'warning':'approach';
   const percent=boss?clamp(boss.hp/boss.maxHp*100,0,100):clamp(zoneTime/bossArrival*100,0,100);
   if(ui.bossHud.dataset.phase!==phase){
+    const enteredWarning=phase==='warning'&&ui.bossHud.dataset.phase==='approach';
     ui.bossHud.dataset.phase=phase;
-    setText(ui.bossLabel,boss?(trainingBoss===null?'Бой с боссом':'Тренировка'):'До босса');
+    if(enteredWarning&&mode==='play')sound('bossWarning');
+    setText(ui.bossLabel,boss?(trainingBoss===null?'Бой с боссом':'Тренировка'):phase==='warning'?'Босс близко':'До босса');
     ui.bossMeter.setAttribute('aria-label',boss?'Здоровье босса':'До появления босса');
     setText(ui.bossAnnouncement,phase==='fight'?currentZone().boss+' появился':phase==='warning'?'Босс появится через пять секунд':'');
   }
