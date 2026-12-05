@@ -347,7 +347,14 @@ async function main() {
     assert(await evaluate(`(()=>{
       const balance=wallet.coins,crystals=wallet.crystals,xp=wallet.xp,score=best,record=bestDistance,entries=flightHistory.length;
       const opening=lastOpening;
-      ui.collectionOpen.click();ui.collectionZone.value='7';renderCollection();
+      ui.collectionOpen.click();
+      ui.collectionEnemies.click();ui.collectionZone.value='all';ui.collectionEffect.value='poison';renderCollection();
+      const cards=[...ui.collectionCards.children];
+      if(ui.collectionEffectFilter.hidden||!cards.length||cards.some(card=>!card.textContent.includes('☣ Яд')))return false;
+      ui.collectionZone.value='0';renderCollection();
+      if(ui.collectionCards.children.length||!ui.collectionCount.textContent.includes('нет противников'))return false;
+      ui.collectionBosses.click();ui.collectionZone.value='7';renderCollection();
+      if(!ui.collectionEffectFilter.hidden)return false;
       ui.collectionCards.querySelector('.practice-boss').click();
       if(mode!=='play'||trainingBoss!==7||boss.weapon!==7||ui.collection.open||lastOpening!==opening)return false;
       ui.pause.click();

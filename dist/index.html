@@ -1056,6 +1056,7 @@ html[data-platform=android] body #flightHud .boss-meter{height:clamp(8px,1.35vw,
 #collection label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ui-muted)}
 #collection select{width:min(190px,52vw);font:inherit}
 #collection .collection-results{overflow:auto;overscroll-behavior:contain;padding:7px clamp(7px,2.4vw,16px) 14px}
+#collectionEffectFilter[hidden]{display:none}
 #collectionCount{font-size:12px;margin:0 0 7px;color:var(--ui-muted)}
 #collectionCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:7px}
 #collection .collection-card{
@@ -1384,6 +1385,7 @@ html body #shop > article.hangar-workspace{
       <button id="collectionEnemies" type="button" aria-pressed="false" aria-controls="collectionCards">Противники</button>
     </nav>
     <label for="collectionZone">Локация <select id="collectionZone"><option value="all">Все локации</option></select></label>
+    <label id="collectionEffectFilter" for="collectionEffect" hidden>Эффект атаки <select id="collectionEffect"><option value="all">Все эффекты</option></select></label>
   </div>
   <div class="collection-results"><p id="collectionCount" role="status"></p><div id="collectionCards"></div></div>
 </dialog>
@@ -4709,6 +4711,8 @@ function makeCollectionCard(name,locationName,color,attacks,draw){
 }
 function renderCollection(){
   const showBosses=collectionTab==='boss',selection=ui.collectionZone.value;
+  const selectedEffect=ui.collectionEffect.value;
+  ui.collectionEffectFilter.hidden=showBosses;
   ui.collectionBosses.setAttribute('aria-pressed',String(showBosses));
   ui.collectionEnemies.setAttribute('aria-pressed',String(!showBosses));
   const cards=[];
@@ -4730,18 +4734,20 @@ function renderCollection(){
     const roster=zoneRosters[index];
     for(const kind of [...roster.shooters,roster.melee,roster.specialist]){
       const attack=kind.melee?meleeAttackNames[kind.melee]:kind.style?specialistAttackNames[kind.style]:localAttackNames[index][kind.wing];
-      const effect=projectileEffects[shotEffect(kind)];
+      const effectId=shotEffect(kind);
+      if(selectedEffect!=='all'&&selectedEffect!==effectId)continue;
+      const effect=projectileEffects[effectId];
       const attacks=effect?[attack,effect.icon+' '+effect.name+' · '+effect.detail]:[attack];
       cards.push(makeCollectionCard(kind.name,zone.name,kind.color,attacks,()=>ship(0,0,kind)));
     }
   }
-  if(!showBosses&&selection==='all'){
+  if(!showBosses&&selection==='all'&&selectedEffect==='all'){
     cards.push(makeCollectionCard(hiveDrone.name,'Сопровождение ульев',hiveDrone.color,['Прицельный выстрел'],()=>ship(0,0,hiveDrone)));
     cards.push(makeCollectionCard(bonusCarrier.name,'Редкая встреча',bonusCarrier.color,['Парный залп. При уничтожении даёт бонус.'],()=>ship(0,0,bonusCarrier)));
   }
   ui.collectionCards.replaceChildren(...cards);
   ui.collectionCards.parentElement.scrollTop=0;
-  setText(ui.collectionCount,'Карточек: '+cards.length);
+  setText(ui.collectionCount,cards.length?'Карточек: '+cards.length:'В этой локации нет противников с выбранным эффектом.');
 }
 for(const [index,zone] of zones.entries()){
   const option=document.createElement('option');option.value=String(index);option.textContent=zone.name;
@@ -4752,7 +4758,12 @@ ui.collectionClose.onclick=()=>ui.collection.close();
 ui.collection.addEventListener('close',()=>{if(mode!=='play')ui.collectionOpen.focus();});
 ui.collectionBosses.onclick=()=>{if(collectionTab!=='boss'){collectionTab='boss';renderCollection();}};
 ui.collectionEnemies.onclick=()=>{if(collectionTab!=='enemy'){collectionTab='enemy';renderCollection();}};
-ui.collectionZone.onchange=renderCollection;
+for(const [id,effect] of Object.entries(projectileEffects)){
+  const option=document.createElement('option');
+  option.value=id;option.textContent=effect.name;
+  ui.collectionEffect.append(option);
+}
+ui.collectionZone.onchange=ui.collectionEffect.onchange=renderCollection;
 function celestialGlow(x,y,r,color){
   const light=ctx.createRadialGradient(x,y,0,x,y,r);
   light.addColorStop(0,color+'9c');light.addColorStop(.24,color+'35');light.addColorStop(1,color+'00');
