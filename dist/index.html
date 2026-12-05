@@ -5073,12 +5073,13 @@ function paintNebula(layer,width,height,index){
 }
 function paintDistantStars(layer,width,height,index){
   const seed=617+index*1327;
-  const whites=['#d0e0ff','#ffe4c7','#dee8fc','#f7f3ff'];
+  const whites=['#d0e0ff','#ffe4c7','#dee8fc','#f7f3ff'],brightStars=[];
   const count=Math.min(1450,Math.floor(310+width*height*.00048));
   for(let i=0;i<count;i++){
     const x=skyNoise(i,53,seed)*width,y=skyNoise(i,237,seed)*height;
     const power=skyNoise(i,339,seed),radius=.26+power**4*.88;
     if(power>.977){
+      if(brightStars.length<14)brightStars.push({x:x/width,y:y/height,phase:skyNoise(i,467,seed)*Math.PI*2,color:whites[i%whites.length]});
       const halo=layer.createRadialGradient(x,y,0,x,y,3.8);
       halo.addColorStop(0,'#e1eaff82');halo.addColorStop(.30,'#d7e9ff27');halo.addColorStop(1,'#d7e9ff00');
       layer.fillStyle=halo;layer.fillRect(x-4,y-4,8,8);
@@ -5087,6 +5088,7 @@ function paintDistantStars(layer,width,height,index){
     layer.beginPath();layer.arc(x,y,radius,0,Math.PI*2);layer.fill();
   }
   layer.globalAlpha=1;
+  return brightStars;
 }
 function paintMovingMist(index,width,height){
   const surface=document.createElement('canvas');
@@ -5287,7 +5289,7 @@ function prepareSpaceBackdrop(index,width,height){
   const detailScale=Math.min(economicalGraphics()?1.65:2.18,1380/Math.max(width,height));
   const detailWidth=Math.max(1,Math.round(width*detailScale)),detailHeight=Math.max(1,Math.round(height*detailScale));
   const distant=document.createElement('canvas');distant.width=detailWidth;distant.height=detailHeight;
-  paintDistantStars(distant.getContext('2d'),detailWidth,detailHeight,index);
+  const brightStars=paintDistantStars(distant.getContext('2d'),detailWidth,detailHeight,index);
   const planets=document.createElement('canvas'),padding=Math.ceil(Math.max(detailWidth,detailHeight)*.09)+3;
   planets.width=detailWidth+padding*2;planets.height=detailHeight+padding*2;
   const worldLayer=planets.getContext('2d');
@@ -5302,7 +5304,20 @@ function prepareSpaceBackdrop(index,width,height){
   }));
   const mist=paintMovingMist(index,Math.max(32,Math.round(width*.48)),Math.max(24,Math.round(height*.48)));
   const textures=spaceScenes[index].worlds.map((world,i)=>preparePlanetTexture(index,world,i));
-  return {surface,distant,planets,padding,detailWidth,detailHeight,movingStars,mist,textures};
+  return {surface,distant,planets,padding,detailWidth,detailHeight,brightStars,movingStars,mist,textures};
+}
+function drawStarGlints(t,stars,left,top,width,height){
+  ctx.save();
+  ctx.lineWidth=.85;ctx.lineCap='round';
+  for(const star of stars){
+    const glow=Math.max(0,Math.sin(t*.72+star.phase))**3;
+    if(glow<.07)continue;
+    const x=left+star.x*width,y=top+star.y*height,radius=1.5+glow*3.1;
+    ctx.globalAlpha=glow*.52;ctx.strokeStyle=star.color;
+    ctx.beginPath();ctx.moveTo(x-radius,y);ctx.lineTo(x+radius,y);
+    ctx.moveTo(x,y-radius*.7);ctx.lineTo(x,y+radius*.7);ctx.stroke();
+  }
+  ctx.restore();
 }
 function drawMovingStars(t,stars){
   const span=h+48;
@@ -5356,7 +5371,10 @@ function drawBackground(){
   ctx.imageSmoothingQuality='high';
   ctx.drawImage(backdropCache.surface,-margin+Math.sin(drift*.08)*8,-margin+Math.cos(drift*.061)*7,w+margin*2,h+margin*2);
   drawMovingMist(backdropCache.mist,drift);
-  ctx.drawImage(backdropCache.distant,-margin+Math.sin(drift*.105)*10,-margin+Math.cos(drift*.081)*8,w+margin*2,h+margin*2);
+  const starsX=-margin+Math.sin(drift*.105)*10,starsY=-margin+Math.cos(drift*.081)*8;
+  const starsWidth=w+margin*2,starsHeight=h+margin*2;
+  ctx.drawImage(backdropCache.distant,starsX,starsY,starsWidth,starsHeight);
+  if(animatedBackground&&!reducedMotion&&!economy)drawStarGlints(drift,backdropCache.brightStars,starsX,starsY,starsWidth,starsHeight);
   drawMovingStars(drift,backdropCache.movingStars);
   if(animatedBackground&&!reducedMotion)drawDistantComet(drift,index,economy);
   const sx=w/backdropCache.detailWidth,sy=h/backdropCache.detailHeight,px=backdropCache.padding*sx,py=backdropCache.padding*sy;

@@ -717,6 +717,18 @@ async function main() {
         return shade>0&&day>shade*2&&ctx.globalAlpha===1;
       }finally{ctx=previousCtx;}
     })()`),'A moon dims behind the planet and stays lit on the star-facing side');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,canvas=document.createElement('canvas');
+      canvas.width=canvas.height=100;ctx=canvas.getContext('2d');
+      try{
+        const star={x:.4,y:.5,phase:Math.PI/2,color:'#d0e0ff'};
+        drawStarGlints(0,[star],10,5,80,80);
+        const centered=ctx.getImageData(42,45,1,1).data[3];
+        ctx.clearRect(0,0,100,100);
+        drawStarGlints(Math.PI/.72,[star],10,5,80,80);
+        return centered>30&&ctx.getImageData(42,45,1,1).data[3]===0&&ctx.globalAlpha===1;
+      }finally{ctx=previousCtx;}
+    })()`),'Bright star glints stay aligned with the distant layer and fade out between peaks');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
