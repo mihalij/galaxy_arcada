@@ -1194,6 +1194,10 @@ html body #shop > article.hangar-workspace{
 #backupStatus{overflow-wrap:anywhere}
 #backupStatus:empty{display:none}
 #backupDialog{max-width:min(440px,calc(100% - 24px));color:var(--ui-ink);background:var(--ui-deep);border:1px solid var(--ui-rim);border-radius:8px}
+#backupCompare{width:100%;border-collapse:collapse;margin:12px 0 16px;font-variant-numeric:tabular-nums}
+#backupCompare th,#backupCompare td{padding:.45em;border-bottom:1px solid var(--ui-rim)}
+#backupCompare th[scope="row"]{text-align:left}
+#backupCompare td{text-align:center}
 #backupDialog::backdrop{background:#050918c9}
 </style>
 <style id="menuScrollStyle">
@@ -1379,9 +1383,13 @@ html body #shop > article.hangar-workspace{
   </div>
   <div class="collection-results"><p id="collectionCount" role="status"></p><div id="collectionCards"></div></div>
 </dialog>
-<dialog id="backupDialog" aria-labelledby="backupTitle">
+<dialog id="backupDialog" aria-labelledby="backupTitle" aria-describedby="backupDetails">
   <h2 id="backupTitle">Восстановить прогресс?</h2>
-  <p id="backupDetails"></p>
+  <p id="backupDetails">Восстановление заменит текущий прогресс данными из файла.</p>
+  <table id="backupCompare">
+    <thead><tr><th scope="col">Прогресс</th><th scope="col">Сейчас</th><th scope="col">В копии</th></tr></thead>
+    <tbody></tbody>
+  </table>
   <button id="backupCancel" type="button" autofocus>Отмена</button>
   <button id="backupApply" type="button">Восстановить</button>
 </dialog>
@@ -2649,9 +2657,22 @@ function setupBackup(){
       pendingBackup=parseBackup(await file.text());
       if(mode==='paused'||mode==='play'){pendingBackup=null;return;}
       const next=pendingBackup;
-      setText(ui.backupDetails,'Текущий прогресс будет заменён. В копии '+numberFormat.format(next.wallet.coins)+
-        ' кредитов, '+numberFormat.format(next.wallet.crystals)+' кристаллов, рекорд '+numberFormat.format(next.best)+' очков.');
+      const body=ui.backupCompare.tBodies[0];
+      body.replaceChildren();
+      for(const [label,current,saved] of [
+        ['Кредиты',wallet.coins,next.wallet.coins],
+        ['Кристаллы',wallet.crystals,next.wallet.crystals],
+        ['Рекорд очков',best,next.best],
+        ['Рекорд, км',bestDistance,next.bestDistance]
+      ]){
+        const row=body.insertRow();
+        const heading=document.createElement('th');
+        heading.scope='row';heading.textContent=label;row.append(heading);
+        row.insertCell().textContent=numberFormat.format(current);
+        row.insertCell().textContent=numberFormat.format(saved);
+      }
       ui.backupDialog.showModal();
+      ui.backupCancel.focus();
     }catch(error){setText(ui.backupStatus,error.message);}
   };
   ui.backupDialog.addEventListener('close',()=>{pendingBackup=null;ui.backupUpload.focus();});

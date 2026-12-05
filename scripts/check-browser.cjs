@@ -240,7 +240,9 @@ async function main() {
       await selectBackup('broken');
       if(ui.backupDialog.open||wallet.coins!==original)return false;
       await selectBackup(JSON.stringify(snapshot));
-      if(!ui.backupDialog.open||wallet.coins!==original)return false;
+      if(!ui.backupDialog.open||wallet.coins!==original||document.activeElement!==ui.backupCancel)return false;
+      const credits=ui.backupCompare.tBodies[0].rows[0].cells;
+      if(credits[1].textContent!==numberFormat.format(original)||credits[2].textContent!=='321')return false;
       const closed=new Promise(resolve=>ui.backupDialog.addEventListener('close',resolve,{once:true}));
       ui.backupCancel.click();await closed;
       if(wallet.coins!==original)return false;
