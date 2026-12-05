@@ -2987,9 +2987,13 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 function clearFlightInput(){
+  const captures=[[ui.sky,aim?.id],[ui.touchStick,touch.move],[ui.touchFire,touch.fire]];
   keys.clear();
   aim=null;
   resetTouch();
+  for(const [element,id] of captures){
+    if(id!=null&&element.hasPointerCapture(id))element.releasePointerCapture(id);
+  }
 }
 function suspendFlight(){
   if(mode==='play'){setMode('paused');return;}

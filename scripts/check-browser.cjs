@@ -128,6 +128,16 @@ async function main() {
     await send('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32});
     await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
     assert(await evaluate("mode==='paused'&&keys.size===0"),'Escape pauses and clears input');
+    assert(await evaluate(`(()=>{
+      ui.go.click();
+      keys.add('Space');aim={x:20,y:20,id:45};
+      touch.move=46;touch.fire=47;setTouchVector(.5,.4);
+      ui.touchFire.dataset.held='true';
+      dispatchEvent(new Event('blur'));
+      dispatchEvent(new Event('focus'));
+      return mode==='paused'&&keys.size===0&&aim===null&&touch.move===null&&touch.fire===null&&
+        touch.x===0&&touch.y===0&&ui.touchFire.dataset.held==='false';
+    })()`),'Losing focus pauses flight and clears keyboard and touch input until explicit resume');
     await evaluate('ui.shopOpen.click();ui.tabUpgrades.click();ui.shopClose.focus()');
     await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers:8});
     assert(await evaluate("document.activeElement===ui.hangarSearch"),'Shift+Tab wraps to the last visible hangar control');
