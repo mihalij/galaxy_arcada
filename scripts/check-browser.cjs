@@ -271,6 +271,21 @@ async function main() {
       ui.shopClose.click();
       return hidden;
     })()`),'Skin availability combines with search and stays scoped to the skin catalog');
+    assert(await evaluate(`(async()=>{
+      ui.shopOpen.click();ui.tabSkins.click();
+      const skin=skins.findIndex((_,index)=>index!==wallet.skin);
+      previewShip(wallet.weapon,skin);ui.previewCompare.click();ui.previewZoom.click();
+      if(!ui.hangarZoom.open||ui.hangarZoomLegend.hidden||
+        !ui.hangarZoomTitle.textContent.includes(skins[skin].name))return false;
+      const canvas=ui.hangarZoomCanvas,stage=canvas.getContext('2d');
+      const hasShip=x=>stage.getImageData(x,30,250,300).data.some((value,offset)=>offset%4===3&&value>150);
+      if(!hasShip(25)||!hasShip(365))return false;
+      const closed=new Promise(resolve=>ui.hangarZoom.addEventListener('close',resolve,{once:true}));
+      ui.hangarZoom.querySelector('button').click();await closed;
+      const focus=document.activeElement===ui.previewZoom;
+      ui.shopClose.click();
+      return focus;
+    })()`),'The large hangar view preserves side-by-side comparison and restores keyboard focus');
     await evaluate('ui.shopOpen.click();ui.tabUpgrades.click();ui.shopClose.focus()');
     await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers:8});
     assert(await evaluate("document.activeElement===ui.hangarSearch"),'Shift+Tab wraps to the last visible hangar control');
