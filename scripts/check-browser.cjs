@@ -268,10 +268,13 @@ async function main() {
     assert(await evaluate(`(()=>{
       const [returned,defeated]=JSON.parse(localStorage.getItem(flightHistoryKey));
       if(returned.end!=='returned'||defeated.end!=='shields')return false;
-      const {end,...legacy}=defeated;
+      if(returned.location!==currentZone().name||!zones.some(zone=>zone.name===defeated.location))return false;
+      const {end,location,...legacy}=defeated;
       if(!validFlightEntry(legacy))return false;
+      if(parseBackup(JSON.stringify(createBackup())).history[0].location!==returned.location)return false;
       renderFlightHistory();
-      return ui.flightHistoryList.children[0].textContent.includes('Возврат по команде')&&
+      return ui.flightHistoryList.children[0].textContent.includes(returned.location)&&
+        ui.flightHistoryList.children[0].textContent.includes('Возврат по команде')&&
         ui.flightHistoryList.children[1].textContent.includes('Щиты потеряны');
     })()`),'Flight history distinguishes voluntary return from lost shields and accepts old entries');
     assert(await evaluate("bestDistance===5000&&ui.summaryBestDistance.textContent===('Рекорд '+numberFormat.format(5000)+' км')"),
