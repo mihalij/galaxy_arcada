@@ -745,6 +745,26 @@ async function main() {
           area(before)>600&&area(compact)>200&&area(compact)<area(before)&&changed>100&&ctx.globalAlpha===1;
       }finally{ctx=previousCtx;w=previousWidth;h=previousHeight;}
     })()`),'The Ice Frontier has moving auroral curtains and an economical rendering path');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,previousWidth=w,previousHeight=h;
+      const canvas=document.createElement('canvas');
+      canvas.width=320;canvas.height=240;ctx=canvas.getContext('2d');w=320;h=240;
+      try{
+        const sample=time=>{
+          ctx.clearRect(0,0,w,h);drawDerelictDock(time,false);
+          return ctx.getImageData(0,0,w,h).data;
+        };
+        const before=sample(0),after=sample(4);
+        let hull=0,lights=0,different=0;
+        for(let i=0;i<before.length;i+=4){
+          if(before[i+3]>100)hull++;
+          if(before[i+3]>60&&before[i]>130&&before[i]>before[i+2]+35)lights++;
+          if(Math.abs(before[i+3]-after[i+3])>30)different++;
+        }
+        return spaceScenes.findIndex(scene=>scene.derelictDock)===zones.findIndex(zone=>zone.name==='Верфи потерянного флота')&&
+          hull>200&&lights>0&&different>25&&ctx.getTransform().isIdentity;
+      }finally{ctx=previousCtx;w=previousWidth;h=previousHeight;}
+    })()`),'The derelict dock is painted only for the shipyards and has moving beacon highlights');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
