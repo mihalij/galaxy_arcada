@@ -500,6 +500,30 @@ async function main() {
         return early>0&&early<8&&segments.length===8&&ctx.globalAlpha===1;
       }finally{ctx=previousCtx;player.shieldRecharge=previousRecharge;}
     })()`),'Shield recovery fills a segmented ring and restores canvas state');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,previous={x:player.x,y:player.y,effects:player.effects};
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=96;ctx=canvas.getContext('2d');
+      try{
+        player.x=48;player.y=48;
+        const colored=effects=>{
+          player.effects=effects;
+          ctx.clearRect(0,0,96,96);drawPlayerEffects();
+          const pixels=ctx.getImageData(0,0,96,96).data;
+          const colors=[0,0,0];
+          for(let offset=0;offset<pixels.length;offset+=4){
+            if(pixels[offset+3]<45)continue;
+            const [r,g,b]=pixels.subarray(offset,offset+3);
+            if(g>r+40&&g>b+40)colors[0]++;
+            if(r>g+40&&r>b+40)colors[1]++;
+            if(b>r+60&&g>r+60)colors[2]++;
+          }
+          return colors;
+        };
+        const empty=colored({}),all=colored({poison:1,fire:1,electric:1});
+        return empty.every(value=>value===0)&&all.every(value=>value>12)&&ctx.getTransform().isIdentity;
+      }finally{ctx=previousCtx;Object.assign(player,previous);}
+    })()`),'The ship renders distinct poison, burn, and electric effects only while active');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
