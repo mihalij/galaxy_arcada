@@ -5118,28 +5118,46 @@ function drawMovingMist(surface,t){
   ctx.drawImage(surface,-w*.08+Math.sin(t*.27+1.3)*shift,-h*.21+Math.sin(t*.29)*h*.08,w*1.25,h*1.22);
   ctx.restore();
 }
+function drawRingBand(orbit,incline,start,end,shadow,width,tint,opacity){
+  const stroke=(from,to,amount)=>{
+    if(to<=from)return;
+    ctx.strokeStyle=colorMix(tint,opacity*amount);
+    ctx.beginPath();ctx.ellipse(0,0,orbit,orbit*incline,0,from,to);ctx.stroke();
+  };
+  const arc=Math.PI*2;
+  const center=shadow+Math.round(((start+end)*.5-shadow)/arc)*arc;
+  const shadeStart=clamp(center-width,start,end),shadeEnd=clamp(center+width,start,end);
+  stroke(start,shadeStart,1);
+  stroke(shadeStart,shadeEnd,.23);
+  stroke(shadeEnd,end,1);
+}
 function drawAnimatedRings(time,front,offsetX,offsetY,index){
   const scene=spaceScenes[index];
-  const unit=Math.min(w,h);
+  const unit=Math.min(w,h),light=planetLight(index),economy=economicalGraphics();
   for(const [worldIndex,world] of scene.worlds.entries()){
     if(!world.ring)continue;
     const r=unit*world.r,seed=1561+index*393+worldIndex*798,tint=rgb(world.tint);
     const angle=-.27+(seed%4)*.1;
     const incline=.31;
+    const lightX=light.x*Math.cos(angle)+light.y*Math.sin(angle);
+    const lightY=-light.x*Math.sin(angle)+light.y*Math.cos(angle);
+    const shadow=Math.atan2(-lightY/incline,-lightX);
     ctx.save();ctx.translate(w*world.x+offsetX,h*world.y+offsetY);ctx.rotate(angle);
-    for(let i=0;i<27;i+=economicalGraphics()?2:1){
+    for(let i=0;i<27;i+=economy?2:1){
       if(i===6||i===7||i===18||i===19)continue;
       const orbit=r*(1.24+i*.035);
       const opacity=(.08+.36*skyNoise(i,13,seed))*(.91+.09*Math.sin(time*.8+i*.53));
-      ctx.strokeStyle=colorMix(tint,opacity);ctx.lineWidth=Math.max(.35,r*.030);
-      ctx.beginPath();ctx.ellipse(0,0,orbit,orbit*incline,0,front?0:Math.PI,front?Math.PI:Math.PI*2);ctx.stroke();
+      ctx.lineWidth=Math.max(.35,r*.030);
+      drawRingBand(orbit,incline,front?0:Math.PI,front?Math.PI:Math.PI*2,shadow,Math.asin(r/orbit)*.69,tint,opacity);
     }
-    for(let i=0;i<(economicalGraphics()?23:46);i++){
+    for(let i=0;i<(economy?23:46);i++){
       const orbit=r*(1.26+skyNoise(i,42,seed)*.88),rate=.48+skyNoise(i,88,seed)*.29;
       const phase=(skyNoise(i,24,seed)*Math.PI*2+time*rate)%(Math.PI*2);
       if((phase<Math.PI)!==front)continue;
       const radius=.65+skyNoise(i,109,seed)*1.25;
-      ctx.fillStyle=colorMix(tint,.37+skyNoise(i,62,seed)*.52);
+      const angleToShadow=Math.atan2(Math.sin(phase-shadow),Math.cos(phase-shadow));
+      const shade=Math.abs(angleToShadow)<Math.asin(r/orbit)*.69?.23:1;
+      ctx.fillStyle=colorMix(tint,(.37+skyNoise(i,62,seed)*.52)*shade);
       ctx.beginPath();ctx.arc(Math.cos(phase)*orbit,Math.sin(phase)*orbit*incline,radius,0,Math.PI*2);ctx.fill();
     }
     ctx.restore();
