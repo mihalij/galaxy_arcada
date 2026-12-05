@@ -5009,7 +5009,7 @@ const spaceScenes=[
   {cloud:[.46,.52,.67,.38,.42,1.08],worlds:[{x:.81,y:.56,r:.068,tint:'#8e75ad',bands:0,ring:0}]},
   {cloud:[.58,.41,.69,.32,-.32,.82],worlds:[{x:.68,y:.47,r:.135,tint:'#7db6ad',bands:7,ring:1}]},
   {cloud:[.37,.64,.59,.56,.45,.69],worlds:[{x:.28,y:.48,r:.097,tint:'#bb8b79',bands:0,ring:0},{x:.21,y:.32,r:.033,tint:'#a391a1',bands:0,ring:0}]},
-  {cloud:[.68,.37,.74,.34,-.6,.89],aurora:true,worlds:[{x:.80,y:.51,r:.17,tint:'#a1cbe8',bands:8,ring:1}]},
+  {cloud:[.68,.37,.74,.34,-.6,.89],worlds:[{x:.80,y:.51,r:.17,tint:'#a1cbe8',bands:8,ring:1}]},
   {cloud:[.36,.47,.63,.61,.15,.65],worlds:[{x:.34,y:.51,r:.133,tint:'#866ba7',bands:0,ring:0,eclipse:true}]},
   {cloud:[.53,.61,.59,.33,-.36,.87],worlds:[{x:.61,y:.48,r:.043,tint:'#ffae85',sun:true},{x:.74,y:.54,r:.027,tint:'#ffe9b2',sun:true}]},
   {cloud:[.52,.46,.54,.32,.28,1.1],worlds:[{x:.51,y:.60,r:.093,tint:'#afc990',bands:4,ring:1}]},
@@ -5361,36 +5361,6 @@ function drawDistantComet(time,index,economy){
   ctx.beginPath();ctx.arc(x,y,economy?1.25:1.75,0,Math.PI*2);ctx.fill();
   ctx.restore();
 }
-function drawAurora(time,economy){
-  const bands=economy?1:2,steps=economy?22:40;
-  ctx.save();
-  for(let band=0;band<bands;band++){
-    const center=h*(.25+band*.103),height=h*(.17-band*.028);
-    const gradient=ctx.createLinearGradient(0,center-height*.7,0,center+height);
-    gradient.addColorStop(0,'#7c8dff00');
-    gradient.addColorStop(.38,band?'#8f9aff20':'#4aaeee19');
-    gradient.addColorStop(.71,band?'#9cc8ff39':'#77ffc842');
-    gradient.addColorStop(1,'#73ffe500');
-    const ribbon=(position,edge)=>{
-      const phase=position*6.4+band*1.7-time*.22;
-      const wave=Math.sin(phase)*.24+Math.sin(phase*1.83+time*.12)*.15;
-      const curtain=.28+.38*Math.sin(position*19+band-time*.32)**2;
-      return center+height*(wave+(edge?curtain:-curtain*.69));
-    };
-    ctx.fillStyle=gradient;
-    ctx.beginPath();
-    for(let i=0;i<=steps;i++){
-      const u=i/steps,x=w*(u*1.1-.05),y=ribbon(u,false);
-      if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
-    }
-    for(let i=steps;i>=0;i--){
-      const u=i/steps;
-      ctx.lineTo(w*(u*1.1-.05),ribbon(u,true));
-    }
-    ctx.closePath();ctx.fill();
-  }
-  ctx.restore();
-}
 function drawDerelictDock(time,economy){
   const scale=Math.min(w,h)*.0032;
   const x=w*.72+Math.sin(time*.084)*9,y=h*.41+Math.sin(time*.11)*6;
@@ -5431,7 +5401,6 @@ function drawBackground(){
   ctx.imageSmoothingQuality='high';
   ctx.drawImage(backdropCache.surface,-margin+Math.sin(drift*.08)*8,-margin+Math.cos(drift*.061)*7,w+margin*2,h+margin*2);
   drawMovingMist(backdropCache.mist,drift);
-  if(spaceScenes[index].aurora)drawAurora(reducedMotion?0:drift,economy);
   const starsX=-margin+Math.sin(drift*.105)*10,starsY=-margin+Math.cos(drift*.081)*8;
   const starsWidth=w+margin*2,starsHeight=h+margin*2;
   ctx.drawImage(backdropCache.distant,starsX,starsY,starsWidth,starsHeight);

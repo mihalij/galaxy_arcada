@@ -732,22 +732,6 @@ async function main() {
     assert(await evaluate(`(()=>{
       const previousCtx=ctx,previousWidth=w,previousHeight=h;
       const canvas=document.createElement('canvas');
-      canvas.width=240;canvas.height=160;ctx=canvas.getContext('2d');w=240;h=160;
-      try{
-        const sample=(time,economy)=>{
-          ctx.clearRect(0,0,w,h);drawAurora(time,economy);
-          return ctx.getImageData(0,0,w,h).data;
-        };
-        const before=sample(0,false),after=sample(3,false),compact=sample(0,true);
-        const area=buffer=>buffer.reduce((count,value,index)=>count+Number(index%4===3&&value>15),0);
-        const changed=before.reduce((count,value,index)=>count+Number(index%4===3&&Math.abs(value-after[index])>12),0);
-        return (spaceScenes.findIndex(scene=>scene.aurora)===zones.findIndex(zone=>zone.name==='Ледяной рубеж'))&&
-          area(before)>600&&area(compact)>200&&area(compact)<area(before)&&changed>100&&ctx.globalAlpha===1;
-      }finally{ctx=previousCtx;w=previousWidth;h=previousHeight;}
-    })()`),'The Ice Frontier has moving auroral curtains and an economical rendering path');
-    assert(await evaluate(`(()=>{
-      const previousCtx=ctx,previousWidth=w,previousHeight=h;
-      const canvas=document.createElement('canvas');
       canvas.width=320;canvas.height=240;ctx=canvas.getContext('2d');w=320;h=240;
       try{
         const sample=time=>{
