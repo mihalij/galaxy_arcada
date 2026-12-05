@@ -768,6 +768,23 @@ async function main() {
           border[0]<25&&ctx.globalAlpha===1;
       }finally{ctx=previousCtx;}
     })()`),'Damaged asteroids have a dark-backed integrity meter with an amber critical fill');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,previousWidth=w,previousHeight=h;
+      const canvas=document.createElement('canvas');
+      canvas.width=320;canvas.height=240;ctx=canvas.getContext('2d');w=320;h=240;
+      try{
+        drawOrbitalFort(0,false);
+        const pixels=ctx.getImageData(0,0,w,h).data;
+        const center=ctx.getImageData(243,70,1,1).data[3];
+        let hull=0,bevels=0;
+        for(let i=0;i<pixels.length;i+=4){
+          if(pixels[i+3]>100)hull++;
+          if(pixels[i+3]>100&&pixels[i]>63&&pixels[i+1]>90)bevels++;
+        }
+        return spaceScenes.findIndex(scene=>scene.orbitalFort)===zones.findIndex(zone=>zone.name==='Звёздные врата')&&
+          center===0&&hull>600&&bevels>100&&ctx.getTransform().isIdentity;
+      }finally{ctx=previousCtx;w=previousWidth;h=previousHeight;}
+    })()`),'The Star Gates fort has a clear opening and distinct armored facets');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
