@@ -342,6 +342,20 @@ async function main() {
         ui.flightHistoryList.children[0].textContent.includes('Возврат по команде')&&
         ui.flightHistoryList.children[1].textContent.includes('Щиты потеряны');
     })()`),'Flight history distinguishes voluntary return from lost shields and accepts old entries');
+    assert(await evaluate(`(async()=>{
+      const opened=new Promise(resolve=>ui.flightHistory.addEventListener("toggle",resolve,{once:true}));
+      ui.flightHistory.open=true;await opened;
+      const trigger=ui.flightHistoryList.querySelector('button');
+      trigger.click();
+      if(!ui.collection.open||collectionTab!=='enemy'||Number(ui.collectionZone.value)!==zoneIndex()||
+        ui.collectionEffect.value!=='all'||ui.collectionCards.children.length!==localEnemies().shooters.length+2)return false;
+      const closed=new Promise(resolve=>ui.collection.addEventListener('close',resolve,{once:true}));
+      ui.collectionClose.click();await closed;
+      const focused=document.activeElement===trigger;
+      ui.flightHistory.open=false;
+      ui.collectionBosses.click();
+      return focused;
+    })()`),'Flight history opens the correct enemy roster and restores keyboard focus');
     assert(await evaluate("bestDistance===5000&&ui.summaryBestDistance.textContent===('Рекорд '+numberFormat.format(5000)+' км')"),
       'Shorter flight preserves the distance record');
     assert(await evaluate(`(()=>{
