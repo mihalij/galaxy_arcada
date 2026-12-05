@@ -233,6 +233,22 @@ async function main() {
         return createBackup().bestDistance===record&&bestDistance===record;
       }finally{distance=previousDistance;trainingBoss=previousTraining;wallet.coins=previousCoins;}
     })()`),'A paused flight exports its latest distance and loot without recording practice as a flight');
+    assert(await evaluate(`(()=>{
+      const previous={objects,rewards,sparks,rings,flashes,points,flightTotals,wallet,random:Math.random,saveWallet};
+      try{
+        objects=[{type:'rock',hp:0,x:100,y:100,r:18}];
+        rewards=[];sparks=[];rings=[];flashes=[];
+        flightTotals={...flightTotals};wallet={...wallet};saveWallet=()=>{};
+        Math.random=()=>.25;rewardEnemies();
+        if(wallet.coins!==previous.wallet.coins||rewards.length)return false;
+        Math.random=()=>.24;rewardEnemies();
+        return wallet.coins===previous.wallet.coins+1&&flightTotals.coins===previous.flightTotals.coins+1&&
+          rewards.length===1&&rewards[0].rockCoin&&rings.some(ring=>ring.color==='#ffcc6a');
+      }finally{
+        ({objects,rewards,sparks,rings,flashes,points,flightTotals,wallet,saveWallet}=previous);
+        Math.random=previous.random;
+      }
+    })()`),'Rock coin rewards retain the 25 percent threshold and spawn a gold indicator');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');

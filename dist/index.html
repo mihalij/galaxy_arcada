@@ -3963,7 +3963,8 @@ function rewardEnemies(){
         earnFlightLoot(1);
         saveWallet();
         sound('coin');
-        rewards.push({x:o.x,y:o.y,text:'+1 🪙',life:.9});
+        wave(o.x,o.y,'#ffcc6a',37);
+        rewards.push({x:o.x,y:o.y,text:'+1',life:1.15,rockCoin:true});
       }
     }
   }
@@ -5128,7 +5129,19 @@ function render(){
   }
   for(const s of sparks){if(!inView(s.x,s.y,4))continue;ctx.globalAlpha=Math.min(1,s.life*3);ctx.fillStyle=s.color;ctx.fillRect(s.x,s.y,s.size??3,s.size??3);}
   ctx.font='700 16px Segoe UI, system-ui';ctx.textAlign='center';ctx.fillStyle=canvasAccent;
-  for(const r of rewards){ctx.globalAlpha=Math.min(1,r.life*3);ctx.lineWidth=3;ctx.strokeStyle='#080b19';ctx.strokeText(r.text,r.x,r.y);ctx.fillText(r.text,r.x,r.y);}
+  for(const r of rewards){
+    ctx.globalAlpha=Math.min(1,r.life*3);
+    const x=r.rockCoin?r.x+7:r.x;
+    ctx.fillStyle=r.rockCoin?'#ffe397':canvasAccent;
+    ctx.lineWidth=3;ctx.strokeStyle='#080b19';
+    ctx.strokeText(r.text,x,r.y);ctx.fillText(r.text,x,r.y);
+    if(r.rockCoin){
+      const width=reducedMotion?6:3+3*Math.abs(Math.cos(r.life*11));
+      ctx.beginPath();ctx.ellipse(r.x-12,r.y-5,width,7,0,0,Math.PI*2);
+      ctx.fillStyle='#ffbd55';ctx.fill();
+      ctx.strokeStyle='#fff0b0';ctx.lineWidth=1.5;ctx.stroke();
+    }
+  }
   for(const r of rings){
     ctx.globalAlpha=r.life/.45*.7;ctx.strokeStyle=r.color;ctx.lineWidth=2;ctx.beginPath();
     ctx.arc(r.x,r.y,r.radius*(1-r.life/.45)+3,0,Math.PI*2);ctx.stroke();
