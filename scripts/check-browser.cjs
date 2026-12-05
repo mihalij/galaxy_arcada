@@ -332,6 +332,22 @@ async function main() {
           labels[1].color==='#ffd185'&&labels.every(label=>label.x>=22&&label.y<=h-13);
       }finally{ctx=previousCtx;bossHazards=previousHazards;}
     })()`),'Boss warnings show rounded telegraph times and omit labels on live or grouped battery zones');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,canvas=document.createElement('canvas');
+      canvas.width=canvas.height=96;ctx=canvas.getContext('2d');
+      try{
+        const shot={x:48,y:48,vx:0,speed:500,color:'#39baff',radius:0,blast:0};
+        const mask=(sample,trail)=>{
+          ctx.clearRect(0,0,96,96);drawPlayerShot(sample,trail);
+          return ctx.getImageData(0,0,96,96).data;
+        };
+        const straight=mask(shot,false),diagonal=mask({...shot,vx:500},false),trail=mask(shot,true);
+        const orb=mask({...shot,blast:30},false),wave=mask({...shot,radius:20},false);
+        const alpha=(data,x,y)=>data[(y*96+x)*4+3];
+        return alpha(straight,48,39)>200&&alpha(diagonal,54,42)>200&&alpha(diagonal,48,39)===0&&
+          alpha(trail,48,63)>0&&alpha(straight,48,63)===0&&alpha(orb,52,48)>200&&alpha(wave,28,47)>0;
+      }finally{ctx=previousCtx;}
+    })()`),'Player shots follow their direction and have distinct projectile silhouettes');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
