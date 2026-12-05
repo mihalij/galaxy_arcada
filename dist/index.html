@@ -5031,7 +5031,7 @@ const spaceScenes=[
   {cloud:[.52,.46,.54,.32,.28,1.1],worlds:[{x:.51,y:.60,r:.093,tint:'#afc990',bands:4,ring:1}]},
   {cloud:[.55,.47,.77,.41,-.47,1.18],worlds:[{x:.18,y:.43,r:.11,tint:'#6caac8',bands:5,ring:0}]},
   {cloud:[.64,.52,.62,.51,.1,.79],worlds:[{x:.74,y:.45,r:.12,tint:'#a085c7',bands:0,ring:0,eclipse:true}]},
-  {cloud:[.51,.64,.70,.34,-.21,.60],derelictDock:true,worlds:[{x:.26,y:.52,r:.13,tint:'#a69264',bands:6,ring:0},{x:.33,y:.32,r:.045,tint:'#a29396',bands:0,ring:0}]},
+  {cloud:[.51,.64,.70,.34,-.21,.60],worlds:[{x:.26,y:.52,r:.13,tint:'#a69264',bands:6,ring:0},{x:.33,y:.32,r:.045,tint:'#a29396',bands:0,ring:0}]},
   {cloud:[.61,.44,.73,.30,.55,.72],worlds:[{x:.69,y:.40,r:.11,tint:'#8d9ccf',bands:6,ring:1}]},
   {"cloud":[0.58,0.42,0.71,0.37,-0.36,0.9],"worlds":[{"x":0.69,"y":0.47,"r":0.154,"tint":"#6cad91","bands":3,"ring":1}]},
   {"cloud":[0.58,0.42,0.71,0.37,-0.12,0.98],"worlds":[{"x":0.3,"y":0.51,"r":0.135,"tint":"#c67b43","bands":7,"ring":0}]},
@@ -5388,53 +5388,6 @@ function drawDistantComet(time,index,economy){
   ctx.beginPath();ctx.arc(x,y,economy?1.25:1.75,0,Math.PI*2);ctx.fill();
   ctx.restore();
 }
-function drawDerelictDock(time,economy){
-  const scale=Math.min(w,h)*.0032;
-  const x=w*.72+Math.sin(time*.084)*9,y=h*.41+Math.sin(time*.11)*6;
-  ctx.save();
-  ctx.translate(x,y);ctx.rotate(-.27+Math.sin(time*.09)*.04);ctx.scale(scale,scale);
-  ctx.globalAlpha=.72;
-  shape([[-61,-9],[-49,-17],[45,-17],[60,-8],[60,8],[42,15],[-52,15],[-63,6]],'#273037','#727675');
-  shape([[-58,-9],[-51,-14],[46,-14],[56,-7],[30,-5],[-40,-5]],'#4d5552');
-  shape([[-21,-17],[-12,-24],[13,-24],[21,-16],[11,-8],[-14,-8]],'#3b4548','#747c71');
-  shape([[-52,15],[42,15],[33,22],[-47,22],[-59,11]],'#18232a','#505d60');
-  shape([[-13,-24],[-8,-31],[9,-31],[14,-24]],'#657271','#8e9484');
-  shape([[-8,-31],[-4,-38],[5,-38],[9,-31]],'#343e42','#647470');
-  for(const x of [-43,-26,-9,8,25,42]){
-    shape([[x-5,-13],[x+5,-13],[x+7,-7],[x+4,-3],[x-6,-3],[x-8,-7]],'#232d31','#868778');
-    ctx.fillStyle='#4b595c';ctx.fillRect(x-4,-10,8,2);
-  }
-  for(const side of [-1,1]){
-    shape([[side*25,-15],[side*39,-29],[side*46,-51],[side*60,-55],[side*63,-44],
-      [side*55,-40],[side*49,-22],[side*42,-11]],'#323c40','#737a73');
-    shape([[side*26,13],[side*39,24],[side*45,39],[side*55,43],[side*60,35],
-      [side*50,30],[side*46,15],[side*38,9]],'#263239','#626f6f');
-    shape([[side*41,-29],[side*48,-49],[side*59,-52],[side*55,-46],[side*50,-27]],'#545e5d');
-    shape([[side*44,20],[side*49,34],[side*56,38],[side*52,32],[side*48,20]],'#4d5959');
-    shape([[side*53,-51],[side*61,-58],[side*69,-51],[side*63,-44]],'#364649','#929083');
-    if(!economy){
-      shape([[side*35,-23],[side*46,-27],[side*42,-32]],'#181f24','#77837b');
-      shape([[side*46,-34],[side*53,-40],[side*48,-43]],'#181f24','#77837b');
-      shape([[side*40,22],[side*47,24],[side*46,30]],'#121e26','#687573');
-      ctx.strokeStyle='#657370';ctx.lineWidth=1;
-      ctx.beginPath();ctx.moveTo(side*29,-13);ctx.lineTo(side*49,-20);ctx.lineTo(side*45,-39);
-      ctx.lineTo(side*57,-44);ctx.moveTo(side*33,16);ctx.lineTo(side*46,26);ctx.stroke();
-    }
-  }
-  ctx.fillStyle='#182227';ctx.fillRect(-18,-3,36,13);
-  ctx.fillStyle='#77877f';
-  for(let x=-15;x<=15;x+=6)ctx.fillRect(x,-1,2,9);
-  ctx.fillStyle='#242e32';ctx.fillRect(-13,10,26,6);
-  ctx.fillStyle='#8c8568';ctx.fillRect(-11,11,22,1);
-  ctx.strokeStyle='#687371';ctx.lineWidth=1;ctx.strokeRect(-18,-3,36,13);
-  for(const [index,point] of [[-54,-45],[-35,18],[0,-19],[37,19],[54,-45]].entries()){
-    const [bx,by]=point;
-    const pulse=.35+.44*Math.max(0,Math.sin(time*1.35+index*2.15))**6;
-    ctx.globalAlpha=pulse*.25;ctx.fillStyle='#ffbf73';ctx.fillRect(bx-3,by-3,6,6);
-    ctx.globalAlpha=pulse;ctx.fillStyle='#ffe0a6';ctx.fillRect(bx-1,by-1,2,2);
-  }
-  ctx.restore();
-}
 function drawBackground(){
   const index=zoneIndex(),economy=economicalGraphics();
   const scale=Math.min(economy?.43:.66,(economy?520:820)/Math.max(1,w),(economy?440:620)/Math.max(1,h));
@@ -5451,7 +5404,6 @@ function drawBackground(){
   if(animatedBackground&&!reducedMotion&&!economy)drawStarGlints(drift,backdropCache.brightStars,starsX,starsY,starsWidth,starsHeight);
   drawMovingStars(drift,backdropCache.movingStars);
   if(animatedBackground&&!reducedMotion)drawDistantComet(drift,index,economy);
-  if(spaceScenes[index].derelictDock)drawDerelictDock(reducedMotion?0:drift,economy);
   const sx=w/backdropCache.detailWidth,sy=h/backdropCache.detailHeight,px=backdropCache.padding*sx,py=backdropCache.padding*sy;
   const shiftX=Math.sin(drift*.14)*8,shiftY=Math.cos(drift*.105)*7;
   drawPlanetMotion(drift,index,shiftX,shiftY,backdropCache.textures,false);
