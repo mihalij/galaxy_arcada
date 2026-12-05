@@ -1546,6 +1546,7 @@ function sound(type){
     hit:[[125,43,.27,'sawtooth',0.300]],
     rock:[[95,39,.2,'triangle',0.254]],
     coin:[[620,850,.10,'sine',0.254],[910,1260,.17,'sine',0.195,.075]],
+    heal:[[440,660,.19,'sine',0.21],[660,990,.26,'triangle',0.13,.11]],
     start:[[250,395,.18,'triangle',0.156],[390,590,.20,'sine',0.187,.12]],
     over:[[370,170,.34,'triangle',0.214],[195,70,.46,'sine',0.292,.20]]
   };
@@ -1839,7 +1840,7 @@ function updateCaches(dt){
     item.y+=dt*(item.medkit?86:145);
     if(item.taken||!near(item,player,25+wallet.levels[cacheReceiver]*5))continue;
     if(item.medkit&&player.hp>=player.maxHp-player.poisonLoss)continue;
-    item.taken=true;sound('coin');wave(item.x,item.y,item.repair?'#83ffe1':'#ffe995',42);
+    item.taken=true;sound(item.medkit?'heal':'coin');wave(item.x,item.y,item.repair?'#83ffe1':'#ffe995',42);
     if(item.medkit){
       wave(player.x,player.y,'#8effa8',84);flare(player.x,player.y,'#8effa8',105,.50);
       burst(player.x,player.y,'#b5ffbd',20);
@@ -1856,7 +1857,7 @@ function updateCaches(dt){
 let medkitTimer=0;
 function tickMedkit(dt){
   medkitTimer-=dt;
-  if(medkitTimer>0||boss||zoneTime<5)return;
+  if(medkitTimer>0||boss||zoneTime<5||caches.some(item=>item.medkit))return;
   const edge=Math.min(w*.2,42);
   caches.push({x:rand(edge,w-edge),y:-28,repair:true,medkit:true});
   medkitTimer=rand(45,76);
@@ -4956,7 +4957,10 @@ function drawMedkit(item){
   ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.globalAlpha=.72-pulse*.43;
   ctx.beginPath();ctx.arc(0,0,15+pulse*10,0,Math.PI*2);ctx.stroke();
   ctx.globalAlpha=1;
+  ctx.scale(1+pulse*.16,1+pulse*.16);
+  ctx.shadowColor=color;ctx.shadowBlur=6+pulse*10;
   shape([[-10,-13],[10,-13],[14,-9],[14,9],[10,13],[-10,13],[-14,9],[-14,-9]],'#102c28',color);
+  ctx.shadowBlur=0;
   ctx.fillStyle='#ddffe0';ctx.fillRect(-8,-2.5,16,5);ctx.fillRect(-2.5,-8,5,16);
   ctx.restore();
 }

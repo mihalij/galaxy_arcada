@@ -163,6 +163,29 @@ async function main() {
       boss=null;updateBossHud();
       return changed&&ui.bossAttack.hidden;
     })()`),'The HUD shows alternating attacks during combat and hides the label outside combat');
+    assert(await evaluate(`(()=>{
+      const previous={caches,medkitTimer,zoneTime,hp:player.hp,poisonLoss:player.poisonLoss};
+      try{
+        caches=[];zoneTime=20;medkitTimer=1;
+        tickMedkit(.5);
+        if(caches.length)return false;
+        tickMedkit(.5);
+        if(caches.length!==1||!caches[0].medkit||medkitTimer<45||medkitTimer>76)return false;
+        medkitTimer=0;tickMedkit(1);
+        if(caches.length!==1)return false;
+        Object.assign(caches[0],{x:player.x,y:player.y});
+        player.poisonLoss=1;player.hp=player.maxHp-1;
+        updateCaches(0);
+        if(caches.length!==1)return false;
+        player.hp--;
+        updateCaches(0);
+        return caches.length===0&&player.hp===player.maxHp-1&&
+          rewards.some(reward=>reward.text==='+1 щит');
+      }finally{
+        ({caches,medkitTimer,zoneTime}=previous);
+        player.hp=previous.hp;player.poisonLoss=previous.poisonLoss;
+      }
+    })()`),'Rare medkits restore one available shield and do not duplicate or overfill');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
