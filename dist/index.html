@@ -1886,6 +1886,7 @@ function updateCaches(dt){
       clearPoison();
       player.hp=Math.min(player.maxHp,player.hp+1);
       const restored=player.hp-previousHp;
+      startShieldRecharge('#8effa8');
       rewards.push({x:player.x,y:player.y-24,text:poisoned?'Яд снят · +'+restored+' щ.':'+1 щит',life:1.15});
     }else if(item.repair)player.hp=Math.min(player.maxHp-player.poisonLoss,player.hp+1);
     else {
@@ -4144,6 +4145,7 @@ function finishBoss(){
   zoneTime=0;event=null;eventTime=0;queueEvent();
   announce('Босс побеждён · Щит восстановлен · '+currentZone().name,4);sectorBanner=3;noteStep=0;nextNote=0;enemyTimer=2;
   player.hp=player.maxHp;player.repair=0;player.poisonLoss=0;player.effects={};
+  startShieldRecharge('#7bfff0');
   wave(player.x,player.y,'#7bfff0',88);
 }
 function update(dt){
@@ -4248,6 +4250,10 @@ function update(dt){
     if(!b.dead&&near(b,player,9+(b.r??5))){b.dead=true;if(b.ice)player.chill=.85;damage(b.fromBoss?1:enemyHitDamage(),b.effect,false,{x:b.x-b.vx*.04,y:b.y-b.vy*.04});}
   }
   muzzle=Math.max(0,muzzle-dt);
+  if(player.shieldRecharge){
+    player.shieldRecharge.life-=dt;
+    if(player.shieldRecharge.life<=0)player.shieldRecharge=null;
+  }
   if(player.shieldImpact){
     player.shieldImpact.life-=dt;
     if(player.shieldImpact.life<=0)player.shieldImpact=null;
@@ -5408,6 +5414,24 @@ function drawBossArrival(model){
   ctx.beginPath();ctx.moveTo(-7,6);ctx.lineTo(0,13);ctx.lineTo(7,6);ctx.stroke();
   ctx.restore();
 }
+const shieldRechargeDuration=.78;
+function startShieldRecharge(color){
+  player.shieldRecharge={color,life:shieldRechargeDuration};
+}
+function drawShieldRecharge(){
+  if(!player.shieldRecharge)return;
+  const {color,life}=player.shieldRecharge;
+  const progress=1-clamp(life/shieldRechargeDuration,0,1);
+  const lit=reducedMotion?8:Math.min(8,Math.ceil(progress*14));
+  ctx.save();
+  ctx.strokeStyle=color;ctx.lineWidth=2.6;ctx.lineCap='round';
+  ctx.globalAlpha=Math.min(1,life*3)*.84;
+  for(let i=0;i<lit;i++){
+    const angle=i*Math.PI/4-Math.PI/2;
+    ctx.beginPath();ctx.arc(player.x,player.y,34,angle,angle+.49);ctx.stroke();
+  }
+  ctx.restore();
+}
 function drawShieldImpact(){
   const impact=player.shieldImpact;
   if(!impact)return;
@@ -5512,7 +5536,7 @@ function render(){
   if(player.hp){
     ship(player.x,player.y);
     if(player.hit>0||activeBonus?.id==='guard'){ctx.strokeStyle=activeBonus?.id==='guard'?'#dcaaff':'#78efe7';ctx.globalAlpha=.6;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(player.x,player.y,29,0,Math.PI*2);ctx.stroke();}
-    ctx.globalAlpha=1;drawShieldImpact();
+    ctx.globalAlpha=1;drawShieldRecharge();drawShieldImpact();
   }
   ctx.globalAlpha=1;ctx.restore();
   if(sectorBanner>0){

@@ -486,6 +486,20 @@ async function main() {
         return sum(early)>sum(late)&&sum(late)>0&&sum(ended)===0&&ctx.globalAlpha===1;
       }finally{ctx=previousCtx;}
     })()`),'The defeated boss breaks up in stages and fades out');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,previousRecharge=player.shieldRecharge;
+      const canvas=document.createElement('canvas'),segments=[];
+      ctx=canvas.getContext('2d');ctx.arc=(...args)=>segments.push(args);
+      try{
+        startShieldRecharge('#7bfff0');
+        player.shieldRecharge.life=shieldRechargeDuration*.9;
+        drawShieldRecharge();
+        const early=segments.length;segments.length=0;
+        player.shieldRecharge.life=shieldRechargeDuration*.4;
+        drawShieldRecharge();
+        return early>0&&early<8&&segments.length===8&&ctx.globalAlpha===1;
+      }finally{ctx=previousCtx;player.shieldRecharge=previousRecharge;}
+    })()`),'Shield recovery fills a segmented ring and restores canvas state');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
