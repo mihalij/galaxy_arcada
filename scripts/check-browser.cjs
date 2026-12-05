@@ -524,6 +524,20 @@ async function main() {
         return empty.every(value=>value===0)&&all.every(value=>value>12)&&ctx.getTransform().isIdentity;
       }finally{ctx=previousCtx;Object.assign(player,previous);}
     })()`),'The ship renders distinct poison, burn, and electric effects only while active');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,canvas=document.createElement('canvas');
+      canvas.width=180;canvas.height=120;ctx=canvas.getContext('2d');
+      try{
+        const enemy={x:35,y:55,aimX:60,aimY:55,meleePhase:'warn',meleeTimer:.15,
+          kind:{melee:'armored',charge:180,range:15,windup:.65,color:'#49b8ff'}};
+        const alpha=(x,y)=>ctx.getImageData(x,y,1,1).data[3];
+        drawMeleeWarning(enemy);
+        if(alpha(110,61)===0||alpha(110,75)!==0||ctx.getLineDash().length)return false;
+        ctx.clearRect(0,0,180,120);
+        drawMeleeWarning({...enemy,kind:{...enemy.kind,melee:'pulse',range:28}});
+        return alpha(35,55)>0&&alpha(70,55)===0&&ctx.getTransform().isIdentity;
+      }finally{ctx=previousCtx;}
+    })()`),'Melee warnings distinguish a full charge corridor from a circular pulse');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
