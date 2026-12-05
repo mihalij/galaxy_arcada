@@ -70,6 +70,17 @@ async function checkTouch({send,evaluate},base){
   await eventually(()=>evaluate("location.search==='?touch-smoke'&&typeof ui!=='undefined'"),'mobile game initialization');
   assert(await evaluate("document.body.dataset.touch==='true'&&getComputedStyle(ui.touchSettings).display!=='none'"),
     'Mobile browser exposes the touch settings');
+  assert(await evaluate(`(()=>{
+    const readout=ui.threatReadout.getBoundingClientRect(),tile=ui.distance.closest('.range-tile').getBoundingClientRect();
+    const previous=distance;
+    try{
+      distance=threatStepKm-1;hud();
+      if(ui.threatRemaining.textContent!=='1 км'||ui.threatFill.style.width!=='99%')return false;
+      distance=threatStepKm;hud();
+      return ui.threatRemaining.textContent===numberFormat.format(threatStepKm)+' км'&&
+        ui.threatFill.style.width==='0%'&&readout.width>0&&readout.right<=tile.right;
+    }finally{distance=previous;hud();}
+  })()`),'The mobile distance tile displays and resets the threat countdown at the milestone');
   await evaluate("ui.touchMode.value='auto';ui.touchMode.onchange();ui.go.click()");
   await eventually(()=>evaluate('shots.length>0'),'mobile autofire');
   assert(await evaluate("getComputedStyle(ui.touchFire).display==='none'"),'Autofire hides the fire button');
