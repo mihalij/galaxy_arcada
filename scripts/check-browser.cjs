@@ -110,8 +110,10 @@ async function checkAndroidLayout({send,evaluate},url){
       distance.width>0&&distance.right<=tile.right+1&&boss.width>0&&boss.right<=hud.right+1,
       'Android HUD fits at density '+density+' '+JSON.stringify(layout));
   }
+  await send('Page.bringToFront');
+  await eventually(()=>evaluate("!document.hidden&&document.hasFocus()"),'Android page focus');
   await evaluate("ui.touchMode.value='auto';ui.touchMode.onchange();ui.go.click()");
-  await eventually(()=>evaluate("shots.length>0&&getComputedStyle(ui.touchFire).display==='none'"),'Android centered stick with autofire');
+  await eventually(()=>evaluate("mode==='play'&&pilot.shots>0&&getComputedStyle(ui.touchFire).display==='none'"),'Android centered stick with autofire');
 }
 
 async function main() {
