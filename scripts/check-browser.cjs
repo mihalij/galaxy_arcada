@@ -696,6 +696,16 @@ async function main() {
       const left=sample({x:-.84,y:0,z:.54}),right=sample({x:.84,y:0,z:.54});
       return left[0]>left[1]+35&&right[1]>right[0]+35&&planetLight(0).x<0&&planetLight(1).x>0;
     })()`),'The lit side of a planet follows the sector light direction');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,canvas=document.createElement('canvas');
+      canvas.width=canvas.height=120;ctx=canvas.getContext('2d');
+      try{
+        ctx.translate(60,60);ctx.lineWidth=4;
+        drawRingBand(35,.5,0,Math.PI,Math.PI/2,.27,[200,220,255],.8);
+        const middle=ctx.getImageData(60,77,1,1).data[3],rim=ctx.getImageData(92,67,1,1).data[3];
+        return middle>0&&rim>middle*2;
+      }finally{ctx=previousCtx;}
+    })()`),'The night-side shadow dims the affected ring arc');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
