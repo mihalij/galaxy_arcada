@@ -2,7 +2,7 @@ const scope=new URL(self.registration.scope);
 const home=new URL('./',scope).href;
 const entry=new URL('index.html',home);
 const cachePrefix='asteroid-patrol:'+scope.pathname+':';
-const cacheName=cachePrefix+'219';
+const cacheName=cachePrefix+'220';
 const assets=['app.webmanifest','icon-192.png','icon-512.png'].map(path=>new URL(path,home).href);
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
