@@ -193,6 +193,22 @@ async function main() {
       return mode==='paused'&&keys.size===0&&aim===null&&touch.move===null&&touch.fire===null&&
         touch.x===0&&touch.y===0&&ui.touchFire.dataset.held==='false';
     })()`),'Losing focus pauses flight and clears keyboard and touch input until explicit resume');
+    assert(await evaluate(`(()=>{
+      const previousSkin=wallet.skin,previousWeapon=wallet.weapon,balance=wallet.crystals;
+      ui.shopOpen.click();ui.tabSkins.click();
+      const available=skins.findIndex((_,index)=>index!==previousSkin);
+      previewShip(previousWeapon,available);
+      if(ui.previewCompare.hidden||!ui.previewCompareLegend.hidden)return false;
+      ui.previewCompare.click();
+      const stage=ui.shipPreview.getContext('2d');
+      const hasShip=x=>stage.getImageData(x,30,125,155).data.some((value,index)=>index%4===3&&value>180);
+      if(ui.previewCompareLegend.hidden||ui.previewCompare.getAttribute('aria-pressed')!=='true'||
+        !hasShip(14)||!hasShip(181)||wallet.skin!==previousSkin||wallet.crystals!==balance)return false;
+      ui.previewEquipped.click();
+      const reset=ui.previewCompare.hidden&&ui.previewCompareLegend.hidden;
+      ui.shopClose.click();
+      return reset;
+    })()`),'Hangar comparison renders both ships and leaves the equipped skin and balance intact');
     await evaluate('ui.shopOpen.click();ui.tabUpgrades.click();ui.shopClose.focus()');
     await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers:8});
     assert(await evaluate("document.activeElement===ui.hangarSearch"),'Shift+Tab wraps to the last visible hangar control');
