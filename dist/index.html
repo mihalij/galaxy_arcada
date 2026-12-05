@@ -5142,7 +5142,8 @@ function drawBossThreats(){
   for(const threat of bossHazards){
     const {x,y,r,type,color}=threat,live=threat.wait<=0;
     ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=live?2.5:1.3;
-    ctx.globalAlpha=live?.43:.19;
+    const urgency=live?1:1-clamp(threat.wait/threat.initial,0,1);
+    ctx.globalAlpha=live?.43:.15+urgency*.16;
     if(type==='beam'||type==='battery'){
       ctx.beginPath();drawRay(threat);ctx.lineWidth=r*2;ctx.stroke();
       ctx.globalAlpha=live?.95:.76;ctx.lineWidth=live?2.5:1.3;
@@ -5154,11 +5155,21 @@ function drawBossThreats(){
       if(type==='portal'){
         ctx.setLineDash([6,8]);ctx.beginPath();drawRay(threat);ctx.stroke();ctx.setLineDash([]);
       }else{
-        const fill=1-clamp(threat.wait/threat.initial,0,1);
-        ctx.beginPath();ctx.arc(x,y,r*.76,0,Math.PI*2*fill);ctx.stroke();
+        ctx.beginPath();ctx.arc(x,y,r*.76,0,Math.PI*2*urgency);ctx.stroke();
       }
     }
     ctx.globalAlpha=1;
+    if(!live&&type!=='battery'){
+      const labelX=clamp(x,22,w-22);
+      const labelY=clamp(y+(type==='beam'?r+17:4),Math.min(hudFloor()+11,h-13),h-13);
+      const seconds=(Math.ceil(threat.wait*10)/10).toFixed(1).replace('.',',')+' с';
+      ctx.save();
+      ctx.font='750 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.strokeStyle='#080b19';ctx.lineWidth=4;
+      ctx.fillStyle=threat.wait<=.35?'#ffd185':'#f6fbff';
+      ctx.strokeText(seconds,labelX,labelY);ctx.fillText(seconds,labelX,labelY);
+      ctx.restore();
+    }
   }
 }
 function drawMedkit(item){

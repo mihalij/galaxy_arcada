@@ -316,6 +316,22 @@ async function main() {
         Math.random=previous.random;
       }
     })()`),'Rock coin rewards retain the 25 percent threshold and spawn a gold indicator');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,previousHazards=bossHazards;
+      const labels=[];
+      ctx=document.createElement('canvas').getContext('2d');
+      ctx.fillText=(text,x,y)=>labels.push({text,x,y,color:ctx.fillStyle});
+      try{
+        const base={x:14,y:180,r:30,color:'#73d5ff',angle:1.5,initial:1};
+        bossHazards=[
+          {...base,type:'mine',wait:.42}, {...base,type:'beam',wait:.26},
+          {...base,type:'battery',wait:.7}, {...base,type:'strike',wait:0}
+        ];
+        drawBossThreats();
+        return labels.length===2&&labels[0].text==='0,5 с'&&labels[1].text==='0,3 с'&&
+          labels[1].color==='#ffd185'&&labels.every(label=>label.x>=22&&label.y<=h-13);
+      }finally{ctx=previousCtx;bossHazards=previousHazards;}
+    })()`),'Boss warnings show rounded telegraph times and omit labels on live or grouped battery zones');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
