@@ -5145,7 +5145,11 @@ function drawAnimatedRings(time,front,offsetX,offsetY,index){
     ctx.restore();
   }
 }
-function paintWorld(layer,width,height,world,seed){
+function planetLight(index){
+  const angle=[-2.45,-.72,-1.25,2.60][index%4];
+  return {x:Math.cos(angle)*.84,y:Math.sin(angle)*.84,z:.54};
+}
+function paintWorld(layer,width,height,world,seed,light){
   const x=width*world.x,y=height*world.y,r=Math.min(width,height)*world.r;
   const tone=rgb(world.tint);
   const haloWidth=r*(world.sun?4.8:world.eclipse?1.54:1.19);
@@ -5162,15 +5166,18 @@ function paintWorld(layer,width,height,world,seed){
     const u=(i+.5-side*.5)/r,v=(j+.5-side*.5)/r,dist=u*u+v*v;
     const edge=clamp((1-Math.sqrt(dist))*r+.5,0,1);
     if(!edge)continue;
-    const z=Math.sqrt(Math.max(0,1-dist)),lambert=Math.max(0,-u*.66-v*.48+z*.55);
+    const z=Math.sqrt(Math.max(0,1-dist));
+    const incidence=u*light.x+v*light.y+z*light.z;
+    const lambert=Math.max(0,incidence);
     const grain=skyFractal((u+2)*7,(v+2)*7,seed);
     const fine=skyValue((u+2)*32,(v+2)*35,seed+279);
     const latitude=Math.asin(clamp(v,-1,1));
     const bands=world.bands?(.83+.16*Math.sin(latitude*world.bands*3.25+grain*3.3)+.043*Math.sin(latitude*world.bands*7.7+grain*5)):(.65+grain*.49+fine*.18);
-    const intensity=world.eclipse?.045+z*.018:world.sun?1.10+grain*.19:(.085+lambert*.98)*bands;
+    const daylight=clamp((incidence+.085)/.24,0,1);
+    const intensity=world.eclipse?.045+z*.018:world.sun?1.10+grain*.19:(.065+lambert*.98+daylight*.035)*bands;
     const limb=Math.max(0,1-z)**2.4;
-    const atmosphere=world.eclipse?limb*3.7:limb*(8+26*lambert);
-    const reflected=Math.max(0,u*.21+v*.17+z*.10)*(world.sun?0:4);
+    const atmosphere=world.eclipse?limb*3.7:limb*(4+daylight*12+lambert*39);
+    const reflected=world.sun?0:Math.max(0,-incidence)*5;
     const index=(j*side+i)*4;
     for(let k=0;k<3;k++)pixels[index+k]=tone[k]*intensity+atmosphere*(.5+k*.19)+reflected+(world.sun?26:0);
     pixels[index+3]=edge*255;
@@ -5205,28 +5212,31 @@ function preparePlanetTexture(index,world,worldIndex){
   layer.putImageData(image,0,0);
   return surface;
 }
-function drawPlanetTexture(texture,x,y,r,t,index){
+function drawPlanetTexture(texture,x,y,r,t,index,light){
   const rate=.036+index%4*.007,columns=economicalGraphics()?13:25;
   ctx.save();
   ctx.beginPath();ctx.arc(x,y,r*.987,0,Math.PI*2);ctx.clip();
   ctx.translate(x,y);
-  ctx.rotate(-.16+(index%5)*.064);
+  const tilt=-.16+(index%5)*.064;
+  const sideLight=light.x*Math.cos(tilt)+light.y*Math.sin(tilt);
+  ctx.rotate(tilt);
   for(let i=0;i<columns;i++){
     const u=(i+.5)/columns*2-1;
     // Orthographic projection compresses longitude toward the limb.
     const longitude=Math.asin(u)/(2*Math.PI)+t*rate+.5;
     const tx=(longitude-Math.floor(longitude))*(texture.width-1);
     const step=2*r/columns;
-    const light=clamp(.24-u*.27+Math.sqrt(1-u*u)*.43,.04,.82);
-    ctx.globalAlpha=light;
+    const incidence=u*sideLight+Math.sqrt(1-u*u)*light.z;
+    ctx.globalAlpha=clamp(.035+Math.max(0,incidence)*.62,.035,.68);
     ctx.drawImage(texture,tx,0,1,texture.height,-r+i*step,-r,step+.4,r*2);
   }
   ctx.restore();
 }
 function drawPlanetMotion(t,index,offsetX,offsetY,textures,front){
+  const light=planetLight(index);
   for(const [worldIndex,world] of spaceScenes[index].worlds.entries()){
     const x=w*world.x+offsetX,y=h*world.y+offsetY,r=Math.min(w,h)*world.r;
-    if(front&&textures[worldIndex])drawPlanetTexture(textures[worldIndex],x,y,r,t,index+worldIndex);
+    if(front&&textures[worldIndex])drawPlanetTexture(textures[worldIndex],x,y,r,t,index+worldIndex,light);
     if(front&&(world.sun||world.eclipse)){
       ctx.save();ctx.globalAlpha=.22+Math.sin(t*.38+index)*.08;
       celestialGlow(x,y,r*(world.sun?2.45:1.55),world.tint);ctx.restore();
@@ -5255,7 +5265,7 @@ function prepareSpaceBackdrop(index,width,height){
   planets.width=detailWidth+padding*2;planets.height=detailHeight+padding*2;
   const worldLayer=planets.getContext('2d');
   worldLayer.translate(padding,padding);
-  spaceScenes[index].worlds.forEach((world,i)=>paintWorld(worldLayer,detailWidth,detailHeight,world,1561+index*393+i*798));
+  spaceScenes[index].worlds.forEach((world,i)=>paintWorld(worldLayer,detailWidth,detailHeight,world,1561+index*393+i*798,planetLight(index)));
   const seed=4177+index*691;
   const movingStars=Array.from({length:economicalGraphics()?66:104},(_,i)=>({
     x:skyNoise(i,977,seed),y:skyNoise(i,83,seed),phase:skyNoise(i,569,seed)*Math.PI*2,
