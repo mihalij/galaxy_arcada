@@ -247,8 +247,10 @@ async function main() {
       }
       spawnBoss();updateBossHud();
       if(ui.bossAttack.hidden||!ui.bossAttack.textContent.includes(bossWeapons[boss.weapon].name))return false;
-      fireBossWeapon();fireBossWeapon();updateBossHud();
-      const changed=ui.bossAttack.textContent.includes(bossCounterattacks[boss.weapon].name);
+      fireBossWeapon();boss.y=85;boss.fire=.4;updateBossHud();
+      if(ui.bossAttack.dataset.ready!=='true'||!ui.bossAttack.textContent.includes(bossCounterattacks[boss.weapon].name))return false;
+      fireBossWeapon();boss.fire=.7;updateBossHud();
+      const changed=ui.bossAttack.dataset.ready==='false'&&ui.bossAttack.textContent.includes(bossCounterattacks[boss.weapon].name);
       boss=null;updateBossHud();
       return changed&&ui.bossAttack.hidden;
     })()`),'The HUD shows alternating attacks during combat and hides the label outside combat');
