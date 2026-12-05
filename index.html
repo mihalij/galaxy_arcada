@@ -2240,7 +2240,8 @@ function refreshZoneMusic(){
   const track=customTracks.get(slot);
   const source=track??originalTrack(index,battle);
   const entry=(battle?bossMidi:originalMidi)[index];
-  ui.midiTrack.textContent=source?source.name+' · '+Math.round(source.duration)+' с':'Встроенная музыка локации';
+  const temporary=track?.temporary?' · Только до закрытия игры':'';
+  setText(ui.midiTrack,source?source.name+' · '+Math.round(source.duration)+' с'+temporary:'Встроенная музыка локации');
   if(entry){
     ui.midiDownload.download=entry.filename;
     ui.midiDownload.href='data:audio/midi;base64,'+entry.data;
@@ -2306,9 +2307,9 @@ function setupZoneMusic(){
       const buffer=await file.arrayBuffer(),track=parseMidi(buffer),db=await library;
       let saved=false;
       if(db)try{await midiStorage(db,'put',{index:key,buffer,name:file.name});saved=true;}catch{}
-      customTracks.set(key,{...track,name:file.name,buffer});
+      customTracks.set(key,{...track,name:file.name,buffer,temporary:!saved});
       if(previewZone===index)stopMidi();
-      ui.midiMessage.textContent=saved?'Трек сохранён: '+slot+'.':'Трек доступен до закрытия игры. Хранилище недоступно.';
+      ui.midiMessage.textContent=saved?'Трек сохранён: '+slot+'.':'Не удалось сохранить трек в браузере. Скачай его кнопкой «Скачать загруженный MIDI», чтобы сохранить копию.';
     }catch(error){ui.midiMessage.textContent=error.message;}
     finally{ui.midiUpload.disabled=false;refreshZoneMusic();}
   };
