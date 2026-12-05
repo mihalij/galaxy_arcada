@@ -1165,10 +1165,18 @@ html body #shop > article.hangar-workspace{
   width:100%;height:auto;max-height:82px;aspect-ratio:112/78;object-fit:contain;touch-action:pan-y;
   border-radius:4px;background:radial-gradient(ellipse at 50% 58%,var(--ui-shadow),transparent 72%);
 }
+#hangarZoom{width:min(720px,calc(100% - 24px));max-height:calc(100dvh - 24px);padding:clamp(10px,2.5vw,20px);color:var(--ui-ink);background:var(--ui-deep);border:1px solid var(--ui-focus);border-radius:8px}
+#hangarZoom::backdrop{background:#050918d9}
+#hangarZoom .zoom-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#hangarZoomTitle{margin:0;font-size:clamp(15px,3vw,23px)}
+#hangarZoomCanvas{display:block;width:100%;height:auto;max-height:60dvh;object-fit:contain;touch-action:pan-y;
+ background:radial-gradient(ellipse at center,var(--ui-shadow),transparent 74%)}
+#hangarZoomLegend{display:grid;grid-template-columns:1fr 1fr;text-align:center;gap:6px;color:var(--ui-muted)}
+#hangarZoomLegend[hidden],#shop #previewZoom[hidden]{display:none}
 #shop #previewCompare[hidden],#shop #previewCompareLegend[hidden],#shop #previewFire[hidden]{display:none}
 #shop #previewCompareLegend{display:grid;grid-template-columns:1fr 1fr;gap:4px;text-align:center;color:var(--ui-muted);font-size:clamp(9px,1.3vw,12px)}
 #shop #previewCompare[aria-pressed=true]{color:var(--ui-focus);border-color:var(--ui-focus)}
-#shop #previewFire,#shop #previewCompare,#shop #previewEquipped{justify-self:start;min-height:30px;margin:1px 0;padding:4px 6px;font-size:clamp(10px,1.4vw,13px)}
+#shop #previewZoom,#shop #previewFire,#shop #previewCompare,#shop #previewEquipped{justify-self:start;min-height:30px;margin:1px 0;padding:4px 6px;font-size:clamp(10px,1.4vw,13px)}
 #shop #shopStatus{margin:0;min-height:0;font-size:12px;line-height:1.3}
 #shop #shopStatus:empty{display:none}
 @media(max-width:520px), (max-height:460px){
@@ -1385,6 +1393,7 @@ html body #shop > article.hangar-workspace{
    <canvas id="shipPreview" width="320" height="226" aria-hidden="true"></canvas>
    <div id="previewCompareLegend" hidden><span>Текущий</span><span>Примерка</span></div>
    <div aria-live="polite"><strong id="previewName"></strong><p id="previewStyle"></p></div>
+   <button id="previewZoom" type="button" aria-haspopup="dialog" hidden>Крупный план</button>
    <button id="previewFire" type="button" hidden>Тестовый залп</button>
    <button id="previewCompare" type="button" aria-pressed="false" hidden>Сравнить корабли</button>
    <button id="previewEquipped" type="button" hidden>Текущий корабль</button>
@@ -1392,6 +1401,14 @@ html body #shop > article.hangar-workspace{
  </div>
  <p class="shopStatus" id="shopStatus" role="status"></p>
 </article></div>
+<dialog id="hangarZoom" aria-labelledby="hangarZoomTitle">
+  <div class="zoom-heading">
+    <h2 id="hangarZoomTitle">Крупный план</h2>
+    <form method="dialog"><button autofocus>Закрыть</button></form>
+  </div>
+  <canvas id="hangarZoomCanvas" width="640" height="452" aria-hidden="true"></canvas>
+  <div id="hangarZoomLegend" hidden><span>Текущий</span><span>Примерка</span></div>
+</dialog>
 <dialog id="collection" aria-labelledby="collectionTitle">
   <header class="collection-heading"><h2 id="collectionTitle">Коллекция</h2><button id="collectionClose" type="button" autofocus>Закрыть</button></header>
   <div class="collection-controls">
@@ -2626,6 +2643,16 @@ function refreshShop(message=''){
   }
 }
 let hangarPreviewSelection=null,compareHangarShips=false,hangarSalvo=null;
+ui.previewZoom.onclick=()=>{
+  const [weapon,skin]=hangarPreviewSelection??[wallet.weapon,wallet.skin];
+  hangarSalvo=null;
+  paintHangarPreview(weapon,skin);
+  setText(ui.hangarZoomTitle,weapons[weapon].name+' · '+skins[skin].name);
+  ui.hangarZoomLegend.hidden=!compareHangarShips;
+  paintHangarPreview(weapon,skin,null,ui.hangarZoomCanvas);
+  ui.hangarZoom.showModal();
+};
+ui.hangarZoom.addEventListener('close',()=>{if(!ui.shop.hidden)ui.previewZoom.focus({preventScroll:true});});
 ui.previewFire.onclick=()=>{
   const [weapon,skin]=hangarPreviewSelection??[wallet.weapon,wallet.skin];
   hangarSalvo={weapon,skin,age:reducedMotion?.22:0};
@@ -3161,7 +3188,7 @@ function startBossTraining(index){
 }
 const controls=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD','Space','Escape'];
 addEventListener('keydown',e=>{
-  if(ui.prestigeDialog.open||ui.collection.open||ui.backupDialog.open||ui.flightExitDialog.open)return;
+  if(ui.prestigeDialog.open||ui.collection.open||ui.backupDialog.open||ui.flightExitDialog.open||ui.hangarZoom.open)return;
   if(!ui.shop.hidden){
     if(e.code==='Escape'){e.preventDefault();ui.shopClose.click();}
     return;
@@ -4548,6 +4575,7 @@ function makeSkinThumbnail(weapon,skin){
 function previewShip(weapon=wallet.weapon,skin=wallet.skin){
   hangarSalvo=null;
   ui.previewFire.hidden=ui.arsenal.hidden;
+  ui.previewZoom.hidden=!ui.upgrades.hidden;
   const equipped=weapon===wallet.weapon&&skin===wallet.skin;
   hangarPreviewSelection=equipped?null:[weapon,skin];
   if(equipped)compareHangarShips=false;
@@ -4560,14 +4588,15 @@ function previewShip(weapon=wallet.weapon,skin=wallet.skin){
   setText(ui.previewStyle,skinStyles[skin].label+' · '+skinStyles[skin].detail);
   paintHangarPreview(weapon,skin);
 }
-function paintHangarPreview(weapon,skin,age=null){
-  const preview=ui.shipPreview.getContext('2d');
+function paintHangarPreview(weapon,skin,age=null,canvas=ui.shipPreview){
+  const preview=canvas.getContext('2d');
   if(!preview)return;
   const original=ctx;
   try{
     ctx=preview;
-    const {width,height}=ui.shipPreview;
-    ctx.clearRect(0,0,width,height);
+    const {width,height}=ui.shipPreview,magnification=canvas.width/width;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.setTransform(magnification,0,0,magnification,0,0);
     const originY=age===null?height/2+5:height*.76;
     const renderShip=(position,scale,gun,paint)=>{
       ctx.save();ctx.translate(position,originY);ctx.scale(scale,scale);
@@ -4594,7 +4623,7 @@ function paintHangarPreview(weapon,skin,age=null){
       }
       ctx.restore();
     }
-  }finally{ctx=original;}
+  }finally{preview.resetTransform();ctx=original;}
 }
 const specialistHulls={
   beam:[[-28,-11],[-12,-11],[-8,-24],[8,-24],[12,-11],[28,-11],[23,13],[9,17],[0,10],[-9,17],[-23,13]],
