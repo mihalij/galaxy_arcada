@@ -1332,7 +1332,7 @@ html body #shop > article.hangar-workspace{
   <label>Срез низких <input id="midiHighpass" type="range" min="20" max="800" value="20" step="10"><output id="midiHighpassValue"></output></label>
   <label>Срез высоких <input id="midiLowpass" type="range" min="1600" max="20000" value="20000" step="100"><output id="midiLowpassValue"></output></label>
   <label>Темп MIDI <input id="midiTempo" type="range" min="60" max="140" value="100" step="5"><output id="midiTempoValue"></output></label>
-  <label for="midiPreviewMode">Режим прослушивания <select id="midiPreviewMode"><option value="flight">Полёт</option><option value="boss">Бой с боссом</option></select></label>
+  <label for="midiPreviewMode">Музыка для режима <select id="midiPreviewMode"><option value="flight">Полёт</option><option value="boss">Бой с боссом</option></select></label>
   <div class="midi-actions"><button id="midiPreview" type="button">Прослушать</button><button id="midiDefaults" type="button">Стандартные настройки</button><a id="midiDownload" download>Скачать оригинал MIDI</a></div>
   <p id="midiMessage" role="status"></p>
 </details>
@@ -2196,17 +2196,19 @@ function midiStorage(db,method,value){
     transaction.onabort=transaction.onerror=()=>reject(transaction.error??request.error);
   });
 }
+const midiTrackKey=(index,battle)=>battle?'boss:'+index:index;
 function refreshZoneMusic(){
-  const index=Number(ui.musicZone.value),track=customTracks.get(index),mix=zoneMix(index);
+  const index=Number(ui.musicZone.value),mix=zoneMix(index);
   const battle=ui.midiPreviewMode.value==='boss';
-  const source=battle?originalTrack(index,true):track??originalTrack(index);
+  const track=customTracks.get(midiTrackKey(index,battle));
+  const source=track??originalTrack(index,battle);
   const entry=(battle?bossMidi:originalMidi)[index];
   ui.midiTrack.textContent=source?source.name+' · '+Math.round(source.duration)+' с':'Встроенная музыка локации';
   if(entry){
     ui.midiDownload.download=entry.filename;
     ui.midiDownload.href='data:audio/midi;base64,'+entry.data;
   }
-  ui.midiRemove.disabled=battle||!track||ui.midiUpload.disabled;
+  ui.midiRemove.disabled=!track||ui.midiUpload.disabled;
   for(const key of Object.keys(defaultZoneMix))ui[key].value=mix[key];
   ui.midiHighpassValue.value=mix.midiHighpass+' Гц';
   ui.midiLowpassValue.value=mix.midiLowpass+' Гц';
@@ -2238,7 +2240,7 @@ function setupZoneMusic(){
       saveZoneMixes();
     };
   }
-  ui.midiPreviewMode.onchange=refreshZoneMusic;
+  ui.midiPreviewMode.onchange=()=>{ui.midiMessage.textContent='';refreshZoneMusic();};
   ui.midiDefaults.onclick=()=>{
     const index=Number(ui.musicZone.value);
     delete zoneMixes[index];
@@ -2247,6 +2249,8 @@ function setupZoneMusic(){
   };
   ui.midiUpload.onchange=async()=>{
     const file=ui.midiUpload.files[0],index=Number(ui.musicZone.value);
+    const battle=ui.midiPreviewMode.value==='boss',key=midiTrackKey(index,battle);
+    const slot=(battle?'бой с боссом':'полёт')+' · '+zones[index].name;
     ui.midiUpload.value='';
     if(!file)return;
     ui.midiUpload.disabled=true;ui.midiRemove.disabled=true;
@@ -2254,23 +2258,26 @@ function setupZoneMusic(){
       if(file.size>midiFileLimit)throw Error('Файл MIDI должен быть не больше 750 КБ.');
       const buffer=await file.arrayBuffer(),track=parseMidi(buffer),db=await library;
       let saved=false;
-      if(db)try{await midiStorage(db,'put',{index,buffer,name:file.name});saved=true;}catch{}
-      customTracks.set(index,{...track,name:file.name});
+      if(db)try{await midiStorage(db,'put',{index:key,buffer,name:file.name});saved=true;}catch{}
+      customTracks.set(key,{...track,name:file.name});
       if(previewZone===index)stopMidi();
-      ui.midiMessage.textContent=saved?'Трек сохранён для локации «'+zones[index].name+'».':'Трек доступен до закрытия игры. Хранилище недоступно.';
+      ui.midiMessage.textContent=saved?'Трек сохранён: '+slot+'.':'Трек доступен до закрытия игры. Хранилище недоступно.';
     }catch(error){ui.midiMessage.textContent=error.message;}
     finally{ui.midiUpload.disabled=false;refreshZoneMusic();}
   };
   ui.midiRemove.onclick=async()=>{
-    const index=Number(ui.musicZone.value),db=await library;
-    ui.midiRemove.disabled=true;
+    const index=Number(ui.musicZone.value),battle=ui.midiPreviewMode.value==='boss';
+    const key=midiTrackKey(index,battle);
+    if(ui.midiUpload.disabled||!customTracks.has(key))return;
+    ui.midiUpload.disabled=true;ui.midiRemove.disabled=true;
     try{
-      if(db)await midiStorage(db,'delete',index);
-      customTracks.delete(index);
+      const db=await library;
+      if(db)await midiStorage(db,'delete',key);
+      customTracks.delete(key);
       if(previewZone===index){stopMidi();nextNote=0;noteStep=0;}
       ui.midiMessage.textContent='MIDI-файл удалён. Включена оригинальная музыка локации «'+zones[index].name+'».';
     }catch{ui.midiMessage.textContent='Не удалось удалить сохранённый MIDI-файл.';}
-    finally{refreshZoneMusic();}
+    finally{ui.midiUpload.disabled=false;refreshZoneMusic();}
   };
   ui.midiPreview.onclick=()=>{
     if(previewZone!==null){stopMusic();return;}
@@ -2309,7 +2316,7 @@ function playMusic(index=zoneIndex(),preview=false){
   filterMusic(index);
   musicBus.gain.value=preview?preferences.musicVolume/100:musicLevel();
   const battle=preview?ui.midiPreviewMode.value==='boss':Boolean(boss);
-  const track=(battle?originalTrack(index,true):null)??customTracks.get(index)??originalTrack(index);
+  const track=customTracks.get(midiTrackKey(index,battle))??originalTrack(index,battle);
   ambientBus.gain.value=track?0:1;
   if(track){scheduleMidi(index,track);return;}
   stopMidi();
