@@ -5327,6 +5327,30 @@ function drawElementalBolt(b){
   }
   ctx.restore();
 }
+function drawEnemyBolt(bolt,showTrail){
+  const {x,y,vx,vy,color}=bolt,r=bolt.r??5;
+  ctx.save();
+  if(showTrail){
+    ctx.strokeStyle=color;ctx.globalAlpha=.42;ctx.lineWidth=bolt.tracking?4:3;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-vx*.043,y-vy*.043);ctx.stroke();ctx.globalAlpha=1;
+  }
+  if(bolt.effect){
+    drawElementalBolt(bolt);
+  }else if(bolt.tracking||bolt.fragment){
+    ctx.translate(x,y);ctx.rotate(Math.atan2(vy,vx));
+    if(bolt.tracking){
+      shape([[-r*.9,-r*.52],[r*.24,-r*.52],[r*1.6,0],[r*.24,r*.52],[-r*.9,r*.52]],color,'#f8f2ff');
+      shape([[-r*.32,-r*.42],[-r*1.2,-r],[-r*1.03,0],[-r*1.2,r],[-r*.32,r*.42]],color);
+      ctx.fillStyle='#fff0c2';ctx.fillRect(-r*1.38,-r*.19,r*.54,r*.38);
+    }else{
+      shape([[r*1.13,0],[0,r*.75],[-r*.92,0],[0,-r*.75]],color,'#ffe3bd');
+      shape([[r*.62,0],[0,r*.31],[-r*.34,0],[0,-r*.31]],'#fff0d6');
+    }
+  }else{
+    ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+}
 function drawPlayerShot(shot,showTrail){
   const {x,y,vx,speed,color,radius,blast}=shot;
   ctx.save();
@@ -5549,16 +5573,8 @@ function render(){
   for(const shot of shots){
     if(inView(shot.x,shot.y,32))drawPlayerShot(shot,showShotTrails);
   }
-  for(const b of bolts){
-    if(!inView(b.x,b.y,16))continue;
-    if(!economicalGraphics()){
-      ctx.strokeStyle=b.color;ctx.globalAlpha=.42;ctx.lineWidth=3;
-      ctx.beginPath();ctx.moveTo(b.x,b.y);ctx.lineTo(b.x-b.vx*.043,b.y-b.vy*.043);ctx.stroke();ctx.globalAlpha=1;
-    }
-    if(b.effect)drawElementalBolt(b);
-    else{
-      ctx.fillStyle=b.color;ctx.beginPath();ctx.arc(b.x,b.y,b.r??5,0,Math.PI*2);ctx.fill();
-    }
+  for(const bolt of bolts){
+    if(inView(bolt.x,bolt.y,24))drawEnemyBolt(bolt,showShotTrails);
   }
   for(const s of sparks){
     if(!inView(s.x,s.y,s.size??4))continue;

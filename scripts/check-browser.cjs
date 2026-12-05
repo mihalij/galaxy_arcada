@@ -538,6 +538,20 @@ async function main() {
         return alpha(35,55)>0&&alpha(70,55)===0&&ctx.getTransform().isIdentity;
       }finally{ctx=previousCtx;}
     })()`),'Melee warnings distinguish a full charge corridor from a circular pulse');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,canvas=document.createElement('canvas');
+      canvas.width=canvas.height=64;ctx=canvas.getContext('2d');
+      try{
+        const bolt={x:32,y:32,vx:170,vy:0,r:8,color:'#ff5566'};
+        const alpha=(x,y)=>ctx.getImageData(x,y,1,1).data[3];
+        drawEnemyBolt(bolt,false);
+        if(alpha(43,32)!==0||alpha(32,38)===0)return false;
+        ctx.clearRect(0,0,64,64);drawEnemyBolt({...bolt,tracking:1},false);
+        if(alpha(43,32)===0||alpha(23,26)===0)return false;
+        ctx.clearRect(0,0,64,64);drawEnemyBolt({...bolt,fragment:.8},false);
+        return alpha(40,32)>0&&alpha(36,38)===0&&ctx.getTransform().isIdentity;
+      }finally{ctx=previousCtx;}
+    })()`),'Missiles and splitting rounds retain distinct silhouettes without trails');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
