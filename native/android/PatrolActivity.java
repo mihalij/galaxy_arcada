@@ -1,0 +1,127 @@
+package com.asteroidpatrol.game;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.WindowManager;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import java.io.InputStream;
+import java.io.IOException;
+import java.util.Collections;
+
+public final class PatrolActivity extends Activity {
+    private static final String ORIGIN = "https://appassets.androidplatform.net";
+    private static final int OPEN_GAME_FILE = 31;
+    private WebView game;
+    private ValueCallback<Uri[]> pendingFile;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                            WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        game = new WebView(this);
+        game.setBackgroundColor(Color.rgb(9, 14, 33));
+        WebSettings settings = game.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setTextZoom(100);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(true);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        game.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                                        FileChooserParams params) {
+                if (view != game || !isGamePage(view.getUrl())) return false;
+                completeFileSelection(null);
+                pendingFile = callback;
+                Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                picker.addCategory(Intent.CATEGORY_OPENABLE);
+                // Some document providers label MIDI as generic binary data.
+                // The game validates the selected file before using it.
+                picker.setType("*/*");
+                try {
+                    startActivityForResult(picker, OPEN_GAME_FILE);
+                } catch (ActivityNotFoundException exception) {
+                    completeFileSelection(null);
+                }
+                return true;
+            }
+        });
+        game.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return !request.getUrl().toString().startsWith(ORIGIN + "/");
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (!request.getUrl().toString().startsWith(ORIGIN + "/")) {
+                    return new WebResourceResponse("text/plain", "UTF-8", 403, "Blocked",
+                                                   Collections.emptyMap(), null);
+                }
+                String path = request.getUrl().getPath();
+                String file, mime;
+                if ("/".equals(path) || "/index.html".equals(path)) {
+                    file = "index.html"; mime = "text/html";
+                } else if ("/icon-192.png".equals(path) || "/icon-512.png".equals(path)) {
+                    file = path.substring(1); mime = "image/png";
+                } else if ("/app.webmanifest".equals(path)) {
+                    file = "app.webmanifest"; mime = "application/manifest+json";
+                } else {
+                    return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                                                   Collections.emptyMap(), null);
+                }
+                try {
+                    InputStream content = getAssets().open(file);
+                    return new WebResourceResponse(mime, "UTF-8", content);
+                } catch (IOException ignored) {
+                    return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                                                   Collections.emptyMap(), null);
+                }
+            }
+        });
+        setContentView(game);
+        game.loadUrl(ORIGIN + "/index.html");
+    }
+
+    private boolean isGamePage(String url) {
+        return (ORIGIN + "/index.html").equals(url) || (ORIGIN + "/").equals(url);
+    }
+
+    private void completeFileSelection(Uri[] uris) {
+        ValueCallback<Uri[]> callback = pendingFile;
+        pendingFile = null;
+        if (callback != null) callback.onReceiveValue(uris);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != OPEN_GAME_FILE) return;
+        Uri uri = resultCode == RESULT_OK && data != null ? data.getData() : null;
+        completeFileSelection(uri != null && "content".equals(uri.getScheme()) ? new Uri[]{uri} : null);
+    }
+
+    @Override protected void onPause() {
+        if (game != null) {
+            game.evaluateJavascript("if(typeof suspendFlight==='function')suspendFlight();", null);
+            game.onPause();
+        }
+        super.onPause();
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        if (game != null) game.onResume();
+    }
+    @Override protected void onDestroy() {
+        completeFileSelection(null);
+        if (game != null) { game.destroy(); game = null; }
+        super.onDestroy();
+    }
+}
