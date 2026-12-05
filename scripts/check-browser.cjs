@@ -270,8 +270,13 @@ async function main() {
         updateCaches(0);
         if(caches.length||player.hp!==player.maxHp||!rewards.some(reward=>reward.text==='+1 щит'))return false;
         medkitTimer=0;tickMedkit(1);
-        Object.assign(caches[0],{x:player.x,y:player.y});
+        const medkit=caches[0],y=Math.min(h-21,hudFloor()+24);
+        Object.assign(medkit,{x:player.x,y});
         player.poisonLoss=1;player.hp=player.maxHp-2;player.effects={poison:4};
+        const before=rewards.filter(reward=>reward.text==='Аптечка').length;
+        updateCaches(0);updateCaches(0);
+        if(!medkit.signaled||rewards.filter(reward=>reward.text==='Аптечка').length!==before+1)return false;
+        Object.assign(medkit,{x:player.x,y:player.y});
         updateCaches(0);
         return caches.length===0&&player.hp===player.maxHp&&player.poisonLoss===0&&!player.effects.poison&&
           rewards.some(reward=>reward.text==='Яд снят · +2 щ.');
