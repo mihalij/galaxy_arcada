@@ -2576,6 +2576,7 @@ const historyStats=['score','distance','enemies','bosses','rocks','coins','cryst
 function validFlightEntry(entry){
   return entry&&Number.isFinite(entry.at)&&Math.abs(entry.at)<=8.64e15
     &&(entry.end===undefined||flightEndLabels.has(entry.end))
+    &&(entry.location===undefined||(typeof entry.location==='string'&&entry.location.trim().length>0&&entry.location.length<=80))
     &&historyStats.every(key=>Number.isSafeInteger(entry[key])&&entry[key]>=0);
 }
 let flightHistory=[],bestDistance=0;
@@ -2595,7 +2596,8 @@ function renderFlightHistory(){
     const format=key=>numberFormat.format(entry[key]);
     const ending=flightEndLabels.get(entry.end);
     heading.textContent=flightDateFormat.format(entry.at)+' · '+format('score')+' очков'+(ending?' · '+ending:'');
-    row.append(heading,format('distance')+' км · Противники '+format('enemies')+
+    const location=entry.location?' · '+entry.location:'';
+    row.append(heading,format('distance')+' км'+location+' · Противники '+format('enemies')+
       ' · Боссы '+format('bosses')+' · Астероиды '+format('rocks')+
       ' · '+format('coins')+' 🪙 · '+format('crystals')+' 💎');
     return row;
@@ -2608,7 +2610,7 @@ function recordFlight(end){
   if(mode!=='over'||flightLogged||trainingBoss!==null)return;
   flightLogged=true;
   const flown=Math.floor(distance);
-  flightHistory.unshift({at:Date.now(),score:currentScore(),distance:flown,end,...flightTotals});
+  flightHistory.unshift({at:Date.now(),score:currentScore(),distance:flown,end,location:currentZone().name,...flightTotals});
   if(flown>bestDistance){
     bestDistance=flown;
     try{localStorage.setItem(bestDistanceKey,String(bestDistance));}catch{}
