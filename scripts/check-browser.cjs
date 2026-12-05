@@ -449,6 +449,29 @@ async function main() {
         return visible&&!box().some(value=>value!==0)&&ctx.getTransform().isIdentity;
       }finally{ctx=previousCtx;}
     })()`),'The boss arrival marker is visible below the HUD and vanishes after entry');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,previousBoss=boss,previousTime=time;
+      const canvas=document.createElement('canvas');
+      canvas.width=160;canvas.height=120;ctx=canvas.getContext('2d');
+      try{
+        boss={x:80,y:55,r:42,weapon:0,color:'#65baff',hp:100,maxHp:100};
+        const renderBoss=()=>{
+          ctx.clearRect(0,0,160,120);drawBoss();
+          return ctx.getImageData(0,0,160,120).data;
+        };
+        const before=renderBoss();
+        const dealtAt=time;dealDamage(boss,2);
+        if(boss.armorHitAt!==dealtAt||boss.hp>=100)return false;
+        const hit=renderBoss();
+        time+=.2;
+        const after=renderBoss();
+        boss.hp=25;
+        const critical=renderBoss();
+        const differences=(a,b)=>a.reduce((count,value,index)=>count+Number(Math.abs(value-b[index])>20),0);
+        return differences(hit,before)>100&&differences(after,before)===0&&
+          differences(critical,after)>10&&ctx.globalAlpha===1;
+      }finally{ctx=previousCtx;boss=previousBoss;time=previousTime;}
+    })()`),'Boss armor flashes on damage and displays warning lights at critical health');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
