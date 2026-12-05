@@ -5144,7 +5144,7 @@ function captureLocation(){
   const original=ctx;
   try {ctx=layer;drawBackground();}
   finally {ctx=original;}
-  transitionImage=snapshot;transitionLeft=transitionDuration;
+  transitionImage={surface:snapshot,color:currentZone().color};transitionLeft=transitionDuration;
 }
 let flashes=[],muzzle=0;
 function flare(x,y,color,radius=75,life=.35){
@@ -5166,14 +5166,25 @@ function drawFlares(){
     ctx.beginPath();ctx.moveTo(x-9,y);ctx.lineTo(x+9,y);ctx.moveTo(x,y-12);ctx.lineTo(x,y+7);ctx.stroke();ctx.restore();
   }
 }
-function drawJumpStreaks(progress){
-  if(reducedMotion)return;
-  ctx.save();ctx.strokeStyle=currentZone().color;ctx.lineWidth=1.15;
-  for(let i=0;i<24;i++){
-    const dx=Math.cos(i*2.399),dy=Math.sin(i*2.399),size=Math.min(w,h);
-    const start=size*(.06+(i%6)*.06+progress*.32),end=start+size*(.018+Math.sin(progress*Math.PI)*.17);
-    ctx.globalAlpha=Math.sin(progress*Math.PI)*(.26+i%3*.13);
-    ctx.beginPath();ctx.moveTo(w*.50+dx*start,h*.56+dy*start);ctx.lineTo(w*.50+dx*end,h*.56+dy*end);ctx.stroke();
+function drawJumpStreaks(progress,departure,arrival){
+  if(reducedMotion||progress<=0||progress>=1)return;
+  const economy=economicalGraphics(),energy=Math.sin(progress*Math.PI);
+  const x=w*.5,y=h*.48,size=Math.min(w,h);
+  ctx.save();
+  for(let i=0;i<(economy?12:28);i++){
+    const angle=i*2.39996,dx=Math.cos(angle),dy=Math.sin(angle);
+    const start=size*(.08+(i%7)*.043+progress*.42),end=start+size*(.026+energy*.14);
+    ctx.strokeStyle=i%3===0?departure:arrival;ctx.lineWidth=i%4===0?2:1;
+    ctx.globalAlpha=energy*(.29+i%4*.125);
+    ctx.beginPath();ctx.moveTo(x+dx*start,y+dy*start);ctx.lineTo(x+dx*end,y+dy*end);ctx.stroke();
+  }
+  for(const [offset,color] of [[0,arrival],[.115,departure]]){
+    const sweep=clamp((progress-offset)/.85,0,1);
+    if(!sweep||sweep===1)continue;
+    const radius=size*(.08+sweep*.63);
+    ctx.strokeStyle=color;ctx.lineWidth=1.5;
+    ctx.globalAlpha=Math.sin(sweep*Math.PI)*.5;
+    ctx.beginPath();ctx.ellipse(x,y,radius,radius*.61,-.17,0,Math.PI*2);ctx.stroke();
   }
   ctx.restore();
 }
@@ -5351,7 +5362,8 @@ function render(){
   if(transitionImage&&transitionLeft>0){
     const progress=1-transitionLeft/transitionDuration;
     ctx.globalAlpha=1-progress*progress*(3-2*progress);
-    ctx.drawImage(transitionImage,0,0,w,h);ctx.globalAlpha=1;drawJumpStreaks(progress);
+    ctx.drawImage(transitionImage.surface,0,0,w,h);ctx.globalAlpha=1;
+    drawJumpStreaks(progress,transitionImage.color,zone.color);
   }
   if(mode==='menu'){
     for(const o of decor)drawRock({...o,x:o.u*w,y:o.v*h,a:o.a+clock*.12});

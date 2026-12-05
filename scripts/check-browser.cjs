@@ -416,6 +416,26 @@ async function main() {
         return alpha(77,48)>200&&alpha(19,48)===0&&ctx.globalAlpha===1;
       }finally{ctx=previousCtx;Object.assign(player,previous);delete player.shieldImpact;}
     })()`),'Shield impact lights the side facing the attack without affecting other canvas layers');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,previousWidth=w,previousHeight=h;
+      const canvas=document.createElement('canvas');
+      canvas.width=240;canvas.height=160;ctx=canvas.getContext('2d');w=240;h=160;
+      try{
+        const count=progress=>{
+          ctx.clearRect(0,0,w,h);drawJumpStreaks(progress,'#ff5533','#2288ff');
+          const data=ctx.getImageData(0,0,w,h).data;
+          let warm=0,cold=0;
+          for(let offset=0;offset<data.length;offset+=4){
+            if(data[offset+3]<25)continue;
+            if(data[offset]>data[offset+2])warm++;else cold++;
+          }
+          return {warm,cold};
+        };
+        const before=count(0),during=count(.5),after=count(1);
+        return before.warm+before.cold+after.warm+after.cold===0&&
+          during.warm>80&&during.cold>80&&ctx.globalAlpha===1;
+      }finally{ctx=previousCtx;w=previousWidth;h=previousHeight;}
+    })()`),'Sector jumps combine departure and arrival colors and disappear at both endpoints');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
