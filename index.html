@@ -3633,6 +3633,7 @@ function aimMelee(o){
   o.aimX=clamp(player.x+pilot.vx*.12,18,w-18);
   o.aimY=clamp(player.y+pilot.vy*.10,Math.min(hudFloor(),h-22),h-22);
 }
+const meleeChargeDuration=.57;
 function updateMelee(o,dt){
   const k=o.kind,pulse=k.melee==='pulse';
   const speed=(k.melee==='flank'?278:k.melee==='armored'?222:247)*(1.13+difficultyRank()*.019)*distancePressure()**.48;
@@ -3669,7 +3670,7 @@ function updateMelee(o,dt){
     }
     const angle=Math.atan2(o.aimY-o.y,o.aimX-o.x);
     o.chargeX=Math.cos(angle)*k.charge;o.chargeY=Math.sin(angle)*k.charge;
-    o.meleePhase='charge';o.meleeTimer=.57;
+    o.meleePhase='charge';o.meleeTimer=meleeChargeDuration;
   }
   if(o.meleePhase==='charge'){
     o.x+=o.chargeX*dt;o.y+=o.chargeY*dt;
@@ -3683,10 +3684,29 @@ function updateMelee(o,dt){
 }
 function drawMeleeWarning(o){
   if(o.meleePhase!=='warn')return;
-  ctx.strokeStyle=o.kind.color;ctx.lineWidth=2;ctx.setLineDash([6,6]);ctx.beginPath();
-  if(o.kind.melee==='pulse')ctx.arc(o.x,o.y,o.kind.range,0,Math.PI*2);
-  else {ctx.moveTo(o.x,o.y);ctx.lineTo(o.aimX,o.aimY);}
-  ctx.stroke();ctx.setLineDash([]);
+  const {x,y,kind}=o;
+  const progress=1-clamp(o.meleeTimer/kind.windup,0,1);
+  const color=o.meleeTimer<=.22?'#ffd185':kind.color;
+  ctx.save();
+  ctx.strokeStyle=color;ctx.fillStyle=color;
+  if(kind.melee==='pulse'){
+    ctx.beginPath();ctx.arc(x,y,kind.range,0,Math.PI*2);
+    ctx.globalAlpha=.07+progress*.13;ctx.fill();
+    ctx.globalAlpha=.85;ctx.lineWidth=1.5;ctx.setLineDash([5,6]);ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();ctx.arc(x,y,kind.range-4,-Math.PI/2,progress*Math.PI*2-Math.PI/2);
+    ctx.lineWidth=3;ctx.stroke();
+  }else{
+    const angle=Math.atan2(o.aimY-y,o.aimX-x),reach=kind.charge*meleeChargeDuration;
+    ctx.translate(x,y);ctx.rotate(angle);
+    ctx.globalAlpha=.1+progress*.12;
+    ctx.fillRect(0,-kind.range,reach,kind.range*2);
+    ctx.globalAlpha=.84;ctx.lineWidth=1.5;
+    ctx.setLineDash([6,7]);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(reach,0);ctx.stroke();ctx.setLineDash([]);
+    const head=Math.min(reach-7,18+progress*reach*.7);
+    ctx.beginPath();ctx.moveTo(head-8,-5);ctx.lineTo(head,0);ctx.lineTo(head-8,5);ctx.stroke();
+  }
+  ctx.restore();
 }
 function enemyHitDamage(){
   return Math.max(1,2*Math.floor(distance/enemyDamageStepKm));
