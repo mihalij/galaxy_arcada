@@ -5582,7 +5582,12 @@ function drawEnemyBolt(bolt,showTrail){
       shape([[r*.62,0],[0,r*.31],[-r*.34,0],[0,-r*.31]],'#fff0d6');
     }
   }else{
-    ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.strokeStyle='#101425';ctx.lineWidth=2.4;ctx.stroke();
+    ctx.fillStyle=color;ctx.fill();
+    ctx.fillStyle='#fff3e6';ctx.globalAlpha=.82;
+    const speed=Math.hypot(vx,vy)||1,lead=r*.23/speed;
+    ctx.beginPath();ctx.arc(x+vx*lead,y+vy*lead,r*.29,0,Math.PI*2);ctx.fill();
   }
   ctx.restore();
 }

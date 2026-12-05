@@ -639,6 +639,11 @@ async function main() {
       try{
         const bolt={x:32,y:32,vx:170,vy:0,r:8,color:'#ff5566'};
         const alpha=(x,y)=>ctx.getImageData(x,y,1,1).data[3];
+        ctx.fillStyle='#efecdf';ctx.fillRect(0,0,64,64);
+        drawEnemyBolt(bolt,false);
+        const edge=ctx.getImageData(23,32,1,1).data,core=ctx.getImageData(34,32,1,1).data;
+        if(edge[0]>100||core[0]<230||core[1]<180||ctx.globalAlpha!==1)return false;
+        ctx.clearRect(0,0,64,64);
         drawEnemyBolt(bolt,false);
         if(alpha(43,32)!==0||alpha(32,38)===0)return false;
         ctx.clearRect(0,0,64,64);drawEnemyBolt({...bolt,tracking:1},false);
