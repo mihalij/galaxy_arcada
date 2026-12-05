@@ -1799,6 +1799,7 @@ const flightEvents=[
 ];
 let distance=0,event=null,eventTime=0,eventTriggered=false,eventStart=8,eventBag=[],lastEvent=null;
 let caches=[],lightning=null,hazardTimer=0,zoneOrder=[],lastOpening=null,transitionImage=null,transitionLeft=0,noticeLeft=0;
+let bossWreck=null;
 const transitionDuration=1.65;
 const flightKilometersPerSecond=420;
 const threatStepKm=30_000;
@@ -2850,7 +2851,7 @@ function reset(practice=null){
   if(practice===null){
     zoneOrder=shuffle(zones.map((_,i)=>i),lastOpening);
   }else zoneOrder=[practice];
-  caches=[];lightning=null;bossHazards=[];transitionImage=null;transitionLeft=noticeLeft=0;ui.flightNotice.hidden=true;
+  caches=[];lightning=null;bossHazards=[];bossWreck=null;transitionImage=null;transitionLeft=noticeLeft=0;ui.flightNotice.hidden=true;
   sector=0;zoneTime=0;boss=null;sectorBanner=3;noteStep=0;stopMusic();
   objects=[];shots=[];bolts=[];enemyMines=[];zoneWarnings=[];sparks=[];rewards=[];flashes=[];muzzle=0;
   time=points=0;bank=shake=exhaustTimer=0;rings=[];engineTrail=[];
@@ -4125,6 +4126,7 @@ function rewardEnemies(){
   }
 }
 function finishBoss(){
+  bossWreck={model:boss,age:0};
   if(trainingBoss!==null){
     boss=null;bolts=[];bossHazards=[];zoneWarnings=[];
     trainingWon=true;setMode('over');hud();
@@ -4133,7 +4135,7 @@ function finishBoss(){
   const defeated=boss,baseCoins=killCoins(40+sector*10),reward=baseCoins+Math.floor(baseCoins*wallet.levels[13]*.15);
   flightTotals.bosses++;
   earnFlightLoot(reward,6+Math.floor(sector*.7)+wallet.levels[crystalScanner]);gainExperience(Math.floor((42+difficultyRank()*4)*.58));saveWallet();points+=(40+sector*10)*18;
-  burst(defeated.x,defeated.y,defeated.color,48);wave(defeated.x,defeated.y,defeated.color,110);flare(defeated.x,defeated.y,defeated.color,210,.62);sound('coin');
+  burst(defeated.x,defeated.y,defeated.color,24);wave(defeated.x,defeated.y,defeated.color,110);sound('coin');
   rewards.push({x:defeated.x,y:defeated.y,text:'+'+reward+' 🪙',life:2});
   captureLocation();
   const previous=zoneIndex();
@@ -5361,6 +5363,30 @@ function drawRockFragment(fragment){
   shape([[-size*.8,-size*.3],[-size*.12,-size*.85],[size,-size*.15],[-size*.1,size*.12]],facet);
   ctx.restore();
 }
+function drawBossWreck(wreck){
+  const {model,age}=wreck;
+  if(reducedMotion)return;
+  const {x,y,r,weapon,color}=model;
+  const fall=age*35;
+  const scale=r/42;
+  ctx.save();
+  ctx.globalAlpha=Math.max(0,1-age/.78)*.8;
+  drawBoss({...model,y:y+fall});
+  const {mounts,engines}=bossModels[weapon];
+  const centers=[...engines.slice(0,2),...mounts.slice(0,2),[0,6,14]];
+  for(const [i,[ox,oy,power]] of centers.entries()){
+    const progress=(age-i*.12)/.42;
+    if(progress<0||progress>=1)continue;
+    const px=x+ox*scale,py=y+oy*scale+fall,radius=(power*1.1+27*progress)*scale;
+    ctx.beginPath();ctx.arc(px,py,radius,0,Math.PI*2);
+    ctx.globalAlpha=(1-progress)*.26;ctx.fillStyle=color;ctx.fill();
+    ctx.globalAlpha=(1-progress)*.76;ctx.strokeStyle=i===centers.length-1?'#ffe09b':color;
+    ctx.lineWidth=2;ctx.stroke();
+    ctx.beginPath();ctx.arc(px,py,radius*.26,0,Math.PI*2);
+    ctx.fillStyle='#fff0ce';ctx.fill();
+  }
+  ctx.restore();
+}
 function drawBossArrival(model){
   const upperEdge=hudFloor();
   if(model.y>=upperEdge+35||upperEdge+40>=h)return;
@@ -5438,6 +5464,7 @@ function render(){
       ctx.moveTo(o.x,o.y+15);ctx.lineTo(o.aiming.x,o.aiming.y);ctx.stroke();ctx.setLineDash([]);
     }
   }
+  if(bossWreck)drawBossWreck(bossWreck);
   if(boss){
     drawBossArrival(boss);
     drawBoss();
@@ -5499,6 +5526,10 @@ function render(){
 function frame(now){
   const dt=Math.min(.034,(now-last)/1000);
   last=now;
+  if(bossWreck&&mode!=='paused'){
+    bossWreck.age+=dt;
+    if(bossWreck.age>=.9)bossWreck=null;
+  }
   if(mode==='play'||mode==='menu')clock+=dt;
   if(mode==='play'&&dt>0)update(dt);
   else if(previewZone!==null)playMusic(previewZone,true);

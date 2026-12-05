@@ -472,6 +472,20 @@ async function main() {
           differences(critical,after)>10&&ctx.globalAlpha===1;
       }finally{ctx=previousCtx;boss=previousBoss;time=previousTime;}
     })()`),'Boss armor flashes on damage and displays warning lights at critical health');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,canvas=document.createElement('canvas');
+      canvas.width=180;canvas.height=170;ctx=canvas.getContext('2d');
+      try{
+        const model={x:90,y:70,r:44,weapon:0,color:'#65baff'};
+        const sample=age=>{
+          ctx.clearRect(0,0,180,170);drawBossWreck({model,age});
+          return ctx.getImageData(0,0,180,170).data;
+        };
+        const early=sample(.08),late=sample(.55),ended=sample(.91);
+        const sum=image=>image.reduce((total,value,index)=>total+(index%4===3?value:0),0);
+        return sum(early)>sum(late)&&sum(late)>0&&sum(ended)===0&&ctx.globalAlpha===1;
+      }finally{ctx=previousCtx;}
+    })()`),'The defeated boss breaks up in stages and fades out');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
