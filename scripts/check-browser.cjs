@@ -369,6 +369,23 @@ async function main() {
           ctx.globalAlpha===1&&ctx.getTransform().isIdentity;
       }finally{ctx=previousCtx;}
     })()`),'Asteroid fractures branch as durability drops without changing the canvas state');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,previousSparks=sparks;
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=64;ctx=canvas.getContext('2d');
+      try{
+        const model={x:32,y:32,a:.4,r:38,palette:rockTypes[0]};
+        sparks=Array(189).fill({});
+        scatterRockFragments(model);
+        const fragment=sparks.at(-1);
+        if(sparks.length!==190||fragment.facet!==model.palette.light)return false;
+        drawRockFragment(fragment);
+        const pixels=ctx.getImageData(0,0,64,64).data;
+        const shades=new Set();
+        for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]===255)shades.add(pixels[i]);
+        return shades.size>=2&&ctx.getTransform().isIdentity;
+      }finally{ctx=previousCtx;sparks=previousSparks;}
+    })()`),'Rock fragments use the parent asteroid palette and keep a bounded effects count');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
