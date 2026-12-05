@@ -1865,14 +1865,18 @@ function updateCaches(dt){
   for(const item of caches){
     item.y+=dt*(item.medkit?86:145);
     if(item.taken||!near(item,player,25+wallet.levels[cacheReceiver]*5))continue;
-    if(item.medkit&&player.hp>=player.maxHp-player.poisonLoss)continue;
+    if(item.medkit&&player.hp>=player.maxHp)continue;
     item.taken=true;sound(item.medkit?'heal':'coin');wave(item.x,item.y,item.repair?'#83ffe1':'#ffe995',42);
     if(item.medkit){
       wave(player.x,player.y,'#8effa8',84);flare(player.x,player.y,'#8effa8',105,.50);
       burst(player.x,player.y,'#b5ffbd',20);
-      rewards.push({x:player.x,y:player.y-24,text:'+1 щит',life:1.15});
-    }
-    if(item.repair)player.hp=Math.min(player.maxHp-player.poisonLoss,player.hp+1);
+      const poisoned=player.poisonLoss>0;
+      const previousHp=player.hp;
+      clearPoison();
+      player.hp=Math.min(player.maxHp,player.hp+1);
+      const restored=player.hp-previousHp;
+      rewards.push({x:player.x,y:player.y-24,text:poisoned?'Яд снят · +'+restored+' щ.':'+1 щит',life:1.15});
+    }else if(item.repair)player.hp=Math.min(player.maxHp-player.poisonLoss,player.hp+1);
     else {
       if(item.crystal)earnFlightLoot(0,3);else earnFlightLoot(5);
       saveWallet();rewards.push({x:item.x,y:item.y,text:item.crystal?'+3 💎':'+5 🪙',life:.9});
@@ -3664,14 +3668,19 @@ const effectChips=Object.fromEntries(Object.entries(projectileEffects).map(([kin
   chip.hidden=true;ui.effectStatus.append(chip);
   return [kind,chip];
 }));
+function clearPoison(){
+  const restored=player.poisonLoss;
+  delete player.effects.poison;
+  player.hp=Math.min(player.maxHp,player.hp+restored);
+  player.poisonLoss=0;
+  return restored;
+}
 function tickPlayerEffects(dt){
   for(const [kind,left] of Object.entries(player.effects)){
     if(left>dt){player.effects[kind]=left-dt;continue;}
     delete player.effects[kind];
     if(kind==='poison'){
-      player.hp=Math.min(player.maxHp,player.hp+player.poisonLoss);
-      const restored=player.poisonLoss;
-      player.poisonLoss=0;
+      const restored=clearPoison();
       wave(player.x,player.y,'#9fffd1',64);
       if(restored)rewards.push({x:player.x,y:player.y-24,text:'+'+restored+' щ.',life:1.15});
     }

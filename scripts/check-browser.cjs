@@ -253,7 +253,7 @@ async function main() {
       return changed&&ui.bossAttack.hidden;
     })()`),'The HUD shows alternating attacks during combat and hides the label outside combat');
     assert(await evaluate(`(()=>{
-      const previous={caches,medkitTimer,zoneTime,hp:player.hp,poisonLoss:player.poisonLoss};
+      const previous={caches,medkitTimer,zoneTime,hp:player.hp,poisonLoss:player.poisonLoss,effects:player.effects};
       try{
         caches=[];zoneTime=20;medkitTimer=1;
         tickMedkit(.5);
@@ -263,18 +263,23 @@ async function main() {
         medkitTimer=0;tickMedkit(1);
         if(caches.length!==1)return false;
         Object.assign(caches[0],{x:player.x,y:player.y});
-        player.poisonLoss=1;player.hp=player.maxHp-1;
+        player.poisonLoss=0;player.hp=player.maxHp;
         updateCaches(0);
         if(caches.length!==1)return false;
         player.hp--;
         updateCaches(0);
-        return caches.length===0&&player.hp===player.maxHp-1&&
-          rewards.some(reward=>reward.text==='+1 щит');
+        if(caches.length||player.hp!==player.maxHp||!rewards.some(reward=>reward.text==='+1 щит'))return false;
+        medkitTimer=0;tickMedkit(1);
+        Object.assign(caches[0],{x:player.x,y:player.y});
+        player.poisonLoss=1;player.hp=player.maxHp-2;player.effects={poison:4};
+        updateCaches(0);
+        return caches.length===0&&player.hp===player.maxHp&&player.poisonLoss===0&&!player.effects.poison&&
+          rewards.some(reward=>reward.text==='Яд снят · +2 щ.');
       }finally{
         ({caches,medkitTimer,zoneTime}=previous);
-        player.hp=previous.hp;player.poisonLoss=previous.poisonLoss;
+        player.hp=previous.hp;player.poisonLoss=previous.poisonLoss;player.effects=previous.effects;
       }
-    })()`),'Rare medkits restore one available shield and do not duplicate or overfill');
+    })()`),'Rare medkits restore shields, clear poison and do not duplicate or overfill');
     assert(await evaluate(`(()=>{
       const previousDistance=distance,previousTraining=trainingBoss;
       const previousCoins=wallet.coins;
