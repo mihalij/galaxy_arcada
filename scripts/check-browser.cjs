@@ -257,6 +257,20 @@ async function main() {
       ui.shopClose.click();
       return ok&&hangarSalvo===null;
     })()`),'The hangar test fires the preview weapon without changing flight shots or spending currency');
+    assert(await evaluate(`(()=>{
+      ui.shopOpen.click();ui.tabSkins.click();
+      const shown=()=>[...ui.skins.children].filter(card=>!card.hidden);
+      ui.skinAvailability.value='owned';ui.skinAvailability.onchange();
+      if(ui.skinAvailabilityFilter.hidden||shown().length!==wallet.owned.length)return false;
+      ui.skinAvailability.value='prestige';ui.skinAvailability.onchange();
+      if(shown().length!==skins.filter(skin=>skin.resets).length)return false;
+      ui.hangarSearch.value='Астральный';ui.hangarSearch.oninput();
+      if(shown().length!==1||!shown()[0].textContent.includes('Астральный кузнец'))return false;
+      ui.tabArsenal.click();
+      const hidden=ui.skinAvailabilityFilter.hidden;
+      ui.shopClose.click();
+      return hidden;
+    })()`),'Skin availability combines with search and stays scoped to the skin catalog');
     await evaluate('ui.shopOpen.click();ui.tabUpgrades.click();ui.shopClose.focus()');
     await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers:8});
     assert(await evaluate("document.activeElement===ui.hangarSearch"),'Shift+Tab wraps to the last visible hangar control');
