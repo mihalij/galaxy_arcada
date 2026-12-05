@@ -664,6 +664,27 @@ async function main() {
         return alpha(72,50)>0&&alpha(48,48)===0&&ctx.globalAlpha===1;
       }finally{ctx=previousCtx;activeBonus=previousBonus;player.x=previousX;player.y=previousY;}
     })()`),'Each temporary boost has a distinct on-ship visual');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,previousWidth=w,previousHeight=h;
+      const canvas=document.createElement('canvas');
+      canvas.width=300;canvas.height=200;ctx=canvas.getContext('2d');w=300;h=200;
+      try{
+        const bounds=(time,economy)=>{
+          ctx.clearRect(0,0,w,h);drawDistantComet(time,0,economy);
+          const pixels=ctx.getImageData(0,0,w,h).data;
+          let count=0,left=w;
+          for(let offset=3;offset<pixels.length;offset+=4){
+            if(pixels[offset]<10)continue;
+            count++;left=Math.min(left,((offset-3)/4)%w);
+          }
+          return {count,left};
+        };
+        const empty=bounds(4,false),first=bounds(17.2,false),second=bounds(18.5,false);
+        const compact=bounds(18.5,true);
+        return empty.count===0&&first.count>20&&second.left<first.left&&
+          compact.count>0&&compact.count<second.count&&ctx.globalAlpha===1;
+      }finally{ctx=previousCtx;w=previousWidth;h=previousHeight;}
+    })()`),'Distant comets move across the background with a lighter Android rendering path');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');

@@ -5283,6 +5283,32 @@ function drawMovingStars(t,stars){
   }
   ctx.restore();
 }
+function drawDistantComet(time,index,economy){
+  const period=index===15?14:22+index%4*4;
+  const duration=index===15?5:3.8;
+  const elapsed=(time+index*2.7+6)%period;
+  if(elapsed>=duration)return;
+  const progress=elapsed/duration;
+  const direction=index%2?1:-1;
+  const x=w*(.5+direction*(progress-.5)*1.24);
+  const y=h*(.12+index%5*.063+progress*.18);
+  const tail=Math.min(118,w*.27),tailX=x-direction*tail,tailY=y-tail*.27;
+  const opacity=Math.sin(Math.PI*progress)*.52;
+  const tint=zones[index].color;
+  ctx.save();
+  ctx.globalAlpha=opacity;
+  const glow=ctx.createLinearGradient(tailX,tailY,x,y);
+  glow.addColorStop(0,tint+'00');glow.addColorStop(.76,tint+'62');glow.addColorStop(1,'#eaf6ff');
+  ctx.strokeStyle=glow;ctx.lineWidth=economy?1.7:2.6;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(tailX,tailY);ctx.quadraticCurveTo(x-direction*tail*.43,y-tail*.22,x,y);ctx.stroke();
+  if(!economy){
+    ctx.lineWidth=.8;
+    ctx.beginPath();ctx.moveTo(tailX+direction*tail*.13,tailY+7);ctx.quadraticCurveTo(x-direction*tail*.44,y+5,x,y);ctx.stroke();
+  }
+  ctx.fillStyle='#f4fbff';
+  ctx.beginPath();ctx.arc(x,y,economy?1.25:1.75,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
 function drawBackground(){
   const index=zoneIndex(),economy=economicalGraphics();
   const scale=Math.min(economy?.43:.66,(economy?520:820)/Math.max(1,w),(economy?440:620)/Math.max(1,h));
@@ -5295,6 +5321,7 @@ function drawBackground(){
   drawMovingMist(backdropCache.mist,drift);
   ctx.drawImage(backdropCache.distant,-margin+Math.sin(drift*.105)*10,-margin+Math.cos(drift*.081)*8,w+margin*2,h+margin*2);
   drawMovingStars(drift,backdropCache.movingStars);
+  if(animatedBackground&&!reducedMotion)drawDistantComet(drift,index,economy);
   const sx=w/backdropCache.detailWidth,sy=h/backdropCache.detailHeight,px=backdropCache.padding*sx,py=backdropCache.padding*sy;
   const shiftX=Math.sin(drift*.14)*8,shiftY=Math.cos(drift*.105)*7;
   drawPlanetMotion(drift,index,shiftX,shiftY,backdropCache.textures,false);
