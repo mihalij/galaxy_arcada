@@ -244,6 +244,19 @@ async function main() {
       ui.shopClose.click();
       return result;
     })()`),'The Garnet Ray has its own hangar card, swept hull, and two-tone paint');
+    assert(await evaluate(`(()=>{
+      const previousShots=shots.length,previousBalance=wallet.coins;
+      const weapon=weapons.findIndex(gun=>gun.fan);
+      ui.shopOpen.click();ui.tabArsenal.click();previewShip(weapon,wallet.skin);
+      if(ui.previewFire.hidden)return false;
+      ui.previewFire.click();
+      const stage=ui.shipPreview.getContext('2d');
+      const pixels=stage.getImageData(130,100,60,30).data;
+      const ok=hangarSalvo?.weapon===weapon&&weaponLanes(weapons[weapon]).length===5&&
+        pixels.some((value,offset)=>offset%4===3&&value>180)&&shots.length===previousShots&&wallet.coins===previousBalance;
+      ui.shopClose.click();
+      return ok&&hangarSalvo===null;
+    })()`),'The hangar test fires the preview weapon without changing flight shots or spending currency');
     await evaluate('ui.shopOpen.click();ui.tabUpgrades.click();ui.shopClose.focus()');
     await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9,modifiers:8});
     assert(await evaluate("document.activeElement===ui.hangarSearch"),'Shift+Tab wraps to the last visible hangar control');
