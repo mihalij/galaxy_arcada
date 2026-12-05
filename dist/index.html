@@ -1949,11 +1949,29 @@ function originalTrack(index,battle=false){
 }
 const midiSlotKey=(index,battle)=>battle?'boss:'+index:index;
 const defaultZoneMix={midiHighpass:20,midiLowpass:20000,midiTempo:100,midiInstrument:'file'};
+const zoneMusicKey='asteroid-patrol-zone-music';
+function normalizeZoneMixes(source){
+  const mixes={};
+  if(!source||typeof source!=='object'||Array.isArray(source))return mixes;
+  for(let index=0;index<zones.length;index++){
+    for(const slot of [midiSlotKey(index,false),midiSlotKey(index,true)]){
+      const saved=source[slot];
+      if(!saved||typeof saved!=='object'||Array.isArray(saved))continue;
+      const mix={...defaultZoneMix};
+      for(const field of ['midiHighpass','midiLowpass','midiTempo']){
+        if(Number.isFinite(saved[field]))mix[field]=clamp(saved[field],Number(ui[field].min),Number(ui[field].max));
+      }
+      if([...ui.midiInstrument.options].some(option=>option.value===saved.midiInstrument))mix.midiInstrument=saved.midiInstrument;
+      mixes[slot]=mix;
+    }
+  }
+  return mixes;
+}
 let zoneMixes={};
-try{zoneMixes=JSON.parse(localStorage.getItem('asteroid-patrol-zone-music'))??{};}catch{}
+try{zoneMixes=normalizeZoneMixes(JSON.parse(localStorage.getItem(zoneMusicKey)));}catch{}
 function zoneMix(slot){return {...defaultZoneMix,...zoneMixes[slot]};}
 function saveZoneMixes(){
-  try{localStorage.setItem('asteroid-patrol-zone-music',JSON.stringify(zoneMixes));}catch{}
+  try{localStorage.setItem(zoneMusicKey,JSON.stringify(zoneMixes));}catch{}
   filteredZone=-1;
   refreshZoneMusic();
 }
@@ -2633,7 +2651,7 @@ const backupVersion=1,maxBackupSize=64*1024;
 let pendingBackup=null;
 function createBackup(){
   const activeDistance=mode==='paused'&&trainingBoss===null?Math.floor(distance):0;
-  return {game:'asteroid-patrol',version:backupVersion,wallet,best,bestDistance:Math.max(bestDistance,activeDistance),history:flightHistory};
+  return {game:'asteroid-patrol',version:backupVersion,wallet,best,bestDistance:Math.max(bestDistance,activeDistance),history:flightHistory,music:zoneMixes};
 }
 function parseBackup(text){
   const validNumber=value=>Number.isSafeInteger(value)&&value>=0;
@@ -2647,7 +2665,10 @@ function parseBackup(text){
     ||!Array.isArray(backup.history)||backup.history.length>flightHistoryLimit||!backup.history.every(validFlightEntry)){
     throw Error('В резервной копии отсутствуют обязательные данные.');
   }
-  return {...backup,wallet:normalizeWallet(saved)};
+  if(backup.music!==undefined&&(!backup.music||typeof backup.music!=='object'||Array.isArray(backup.music))){
+    throw Error('Настройки музыки в копии повреждены.');
+  }
+  return {...backup,wallet:normalizeWallet(saved),music:backup.music===undefined?undefined:normalizeZoneMixes(backup.music)};
 }
 function persistBackup(backup){
   const entries=[
@@ -2656,6 +2677,7 @@ function persistBackup(backup){
     [bestDistanceKey,String(backup.bestDistance)],
     [flightHistoryKey,JSON.stringify(backup.history)]
   ];
+  if(backup.music!==undefined)entries.push([zoneMusicKey,JSON.stringify(backup.music)]);
   const previous=entries.map(([key])=>[key,localStorage.getItem(key)]);
   let written=0;
   try{
@@ -2682,6 +2704,7 @@ function setupBackup(){
       pendingBackup=parseBackup(await file.text());
       if(mode==='paused'||mode==='play'){pendingBackup=null;return;}
       const next=pendingBackup;
+      setText(ui.backupDetails,next.music===undefined?'Восстановление заменит текущий прогресс данными из файла.':'Восстановление заменит текущий прогресс и настройки MIDI. Загруженные треки хранятся отдельно.');
       const body=ui.backupCompare.tBodies[0];
       body.replaceChildren();
       for(const [label,current,saved] of [
@@ -2709,6 +2732,7 @@ function setupBackup(){
     try{persistBackup(next);}
     catch{ui.backupDialog.close();setText(ui.backupStatus,'Не удалось записать копию в хранилище браузера.');return;}
     wallet=next.wallet;best=next.best;bestDistance=next.bestDistance;flightHistory=next.history;
+    if(next.music!==undefined){zoneMixes=next.music;filteredZone=-1;refreshZoneMusic();}
     reset();setMode('menu');renderFlightHistory();
     setText(ui.title,'Астероидный патруль');setText(ui.description,'Прогресс восстановлен.');setText(ui.go,'Взлететь');
     ui.backupDialog.close();setText(ui.backupStatus,'Прогресс восстановлен.');

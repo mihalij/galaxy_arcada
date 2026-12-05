@@ -320,9 +320,14 @@ async function main() {
       const closed=new Promise(resolve=>ui.backupDialog.addEventListener('close',resolve,{once:true}));
       ui.backupCancel.click();await closed;
       if(wallet.coins!==original)return false;
+      snapshot.music={0:{midiTempo:90},'boss:0':{midiHighpass:4000,midiTempo:110}};
       await selectBackup(JSON.stringify(snapshot));
       ui.backupApply.click();
-      return !ui.backupDialog.open&&wallet.coins===321&&best===901&&JSON.parse(localStorage.getItem(walletKey)).coins===321;
+      const savedMix=JSON.parse(localStorage.getItem(zoneMusicKey));
+      const {music,...legacy}=createBackup();
+      return !ui.backupDialog.open&&wallet.coins===321&&best===901&&JSON.parse(localStorage.getItem(walletKey)).coins===321&&
+        zoneMix(0).midiTempo===90&&savedMix['boss:0'].midiHighpass===800&&
+        zoneMix('boss:0').midiTempo===110&&parseBackup(JSON.stringify(legacy)).music===undefined;
     })()`),'Progress backups validate, require confirmation and write a verified replacement');
     assert(await evaluate(`(async()=>{
       await openMidiLibrary().then(db=>db.close());
@@ -341,7 +346,7 @@ async function main() {
       ui.midiPreviewMode.value='flight';ui.midiPreviewMode.onchange();
       ui.midiTempo.value=85;ui.midiTempo.oninput();
       ui.midiPreviewMode.value='boss';ui.midiPreviewMode.onchange();
-      if(ui.midiTempo.value!=='100')return false;
+      if(ui.midiTempo.value!=='110')return false;
       ui.midiTempo.value=115;ui.midiTempo.oninput();
       ui.midiDefaults.click();
       return zoneMix('boss:0').midiTempo===100&&zoneMix(0).midiTempo===85;
