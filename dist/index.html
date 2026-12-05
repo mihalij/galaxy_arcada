@@ -2665,7 +2665,7 @@ const backupVersion=1,maxBackupSize=64*1024;
 let pendingBackup=null;
 function createBackup(){
   const activeDistance=mode==='paused'&&trainingBoss===null?Math.floor(distance):0;
-  return {game:'asteroid-patrol',version:backupVersion,wallet,best,bestDistance:Math.max(bestDistance,activeDistance),history:flightHistory,music:zoneMixes};
+  return {game:'asteroid-patrol',version:backupVersion,wallet,best,bestDistance:Math.max(bestDistance,activeDistance),history:flightHistory,music:zoneMixes,interface:{theme:ui.themeSelect.value,animatedBackground,controls:preferences}};
 }
 function parseBackup(text){
   const validNumber=value=>Number.isSafeInteger(value)&&value>=0;
@@ -2682,7 +2682,29 @@ function parseBackup(text){
   if(backup.music!==undefined&&(!backup.music||typeof backup.music!=='object'||Array.isArray(backup.music))){
     throw Error('Настройки музыки в копии повреждены.');
   }
-  return {...backup,wallet:normalizeWallet(saved),music:backup.music===undefined?undefined:normalizeZoneMixes(backup.music)};
+  let appearance;
+  if(backup.interface!==undefined){
+    const settings=backup.interface;
+    if(!settings||!themes.includes(settings.theme)||typeof settings.animatedBackground!=='boolean'||
+      !settings.controls||typeof settings.controls!=='object'||Array.isArray(settings.controls)){
+      throw Error('Настройки интерфейса в копии повреждены.');
+    }
+    const controls={...defaultPreferences};
+    for(const [key,[min,max]] of Object.entries(customRanges)){
+      const value=settings.controls[key],step=Number(ui[key].step)||1;
+      if(Number.isFinite(value))controls[key]=clamp(min+Math.round((value-min)/step)*step,min,max);
+    }
+    if(['dual','drag','auto'].includes(settings.controls.touchMode))controls.touchMode=settings.controls.touchMode;
+    if(typeof settings.controls.lowEffects==='boolean')controls.lowEffects=settings.controls.lowEffects;
+    for(const key of ['autoStick','stickPosition','firePosition']){
+      const position=settings.controls[key];
+      if(Array.isArray(position)&&position.length===2&&position.every(Number.isFinite)){
+        controls[key]=position.map(value=>clamp(value,0,100));
+      }
+    }
+    appearance={theme:settings.theme,animatedBackground:settings.animatedBackground,controls};
+  }
+  return {...backup,wallet:normalizeWallet(saved),music:backup.music===undefined?undefined:normalizeZoneMixes(backup.music),interface:appearance};
 }
 function persistBackup(backup){
   const entries=[
@@ -2692,6 +2714,10 @@ function persistBackup(backup){
     [flightHistoryKey,JSON.stringify(backup.history)]
   ];
   if(backup.music!==undefined)entries.push([zoneMusicKey,JSON.stringify(backup.music)]);
+  if(backup.interface){
+    const {theme,controls,animatedBackground}=backup.interface;
+    entries.push([themeKey,theme],[preferencesKey,JSON.stringify(controls)],[spaceMotionKey,animatedBackground?'1':'0']);
+  }
   const previous=entries.map(([key])=>[key,localStorage.getItem(key)]);
   let written=0;
   try{
@@ -2718,7 +2744,10 @@ function setupBackup(){
       pendingBackup=parseBackup(await file.text());
       if(mode==='paused'||mode==='play'){pendingBackup=null;return;}
       const next=pendingBackup;
-      setText(ui.backupDetails,next.music===undefined?'Восстановление заменит текущий прогресс данными из файла.':'Восстановление заменит текущий прогресс и настройки MIDI. Загруженные треки хранятся отдельно.');
+      const restored=['прогресс'];
+      if(next.music!==undefined)restored.push('настройки MIDI');
+      if(next.interface)restored.push('настройки интерфейса и управления');
+      setText(ui.backupDetails,'Из файла будут восстановлены: '+restored.join(', ')+'. Загруженные MIDI-треки хранятся отдельно.');
       const body=ui.backupCompare.tBodies[0];
       body.replaceChildren();
       for(const [label,current,saved] of [
@@ -2747,6 +2776,12 @@ function setupBackup(){
     catch{ui.backupDialog.close();setText(ui.backupStatus,'Не удалось записать копию в хранилище браузера.');return;}
     wallet=next.wallet;best=next.best;bestDistance=next.bestDistance;flightHistory=next.history;
     if(next.music!==undefined){zoneMixes=next.music;filteredZone=-1;refreshZoneMusic();}
+    if(next.interface){
+      preferences=next.interface.controls;
+      setTheme(next.interface.theme);
+      animatedBackground=ui.spaceMotion.checked=next.interface.animatedBackground;
+      applyCustomUI();updateEffectsVolume();backdropCache=null;resize();
+    }
     reset();setMode('menu');renderFlightHistory();
     setText(ui.title,'Астероидный патруль');setText(ui.description,'Прогресс восстановлен.');setText(ui.go,'Взлететь');
     ui.backupDialog.close();setText(ui.backupStatus,'Прогресс восстановлен.');
@@ -4869,12 +4904,13 @@ function paintWorld(layer,width,height,world,seed){
   paint.putImageData(image,0,0);
   layer.drawImage(sprite,x-side*.5,y-side*.5);
 }
+const spaceMotionKey='asteroid-patrol-space-motion';
 let backdropCache=null,animatedBackground=true;
-try{animatedBackground=localStorage.getItem('asteroid-patrol-space-motion')!=='0';}catch{}
+try{animatedBackground=localStorage.getItem(spaceMotionKey)!=='0';}catch{}
 ui.spaceMotion.checked=animatedBackground;
 ui.spaceMotion.onchange=()=>{
   animatedBackground=ui.spaceMotion.checked;
-  try{localStorage.setItem('asteroid-patrol-space-motion',animatedBackground?'1':'0');}catch{}
+  try{localStorage.setItem(spaceMotionKey,animatedBackground?'1':'0');}catch{}
 };
 function preparePlanetTexture(index,world,worldIndex){
   if(world.eclipse||world.sun)return null;
@@ -5242,15 +5278,18 @@ function setTheme(theme){
   ui.themeSelect.value=selected;
   for(const button of themeSwatches)button.setAttribute('aria-pressed',String(button.dataset.themeChoice===selected));
 }
+const themeKey='asteroid-patrol-theme';
 let savedTheme='';
-try{savedTheme=localStorage.getItem('asteroid-patrol-theme')||'';}catch{}
+try{savedTheme=localStorage.getItem(themeKey)||'';}catch{}
 setTheme(savedTheme);
 ui.themeSelect.onchange=()=>{
   setTheme(ui.themeSelect.value);
-  try{localStorage.setItem('asteroid-patrol-theme',ui.themeSelect.value);}catch{}
+  try{localStorage.setItem(themeKey,ui.themeSelect.value);}catch{}
 };
-let preferences={railBrightness:100,railLength:androidEdition?25:100,hudWidth:100,menuWidth:100,musicVolume:70,effectsVolume:100,touchMode:null,hudAlpha:100,hudDensity:100,stickWidth:64,fireWidth:64,lowEffects:true};
-try{Object.assign(preferences,JSON.parse(localStorage.getItem('asteroid-patrol-custom-ui'))||{});}catch{}
+const preferencesKey='asteroid-patrol-custom-ui';
+const defaultPreferences={railBrightness:100,railLength:androidEdition?25:100,hudWidth:100,menuWidth:100,musicVolume:70,effectsVolume:100,hudAlpha:100,hudDensity:100,stickWidth:64,fireWidth:64,lowEffects:true,touchMode:'dual'};
+let preferences={...defaultPreferences,touchMode:null};
+try{Object.assign(preferences,JSON.parse(localStorage.getItem(preferencesKey))||{});}catch{}
 if(!['dual','drag','auto'].includes(preferences.touchMode))preferences.touchMode=preferences.showTouch===false?'drag':'dual';
 const customRanges={railBrightness:[25,140,'%'],railLength:[20,100,'%'],hudAlpha:[35,100,'%'],hudDensity:[65,100,'%'],hudWidth:[70,100,'%','--hud-span'],menuWidth:[70,100,'%','--menu-span'],musicVolume:[0,100,'%'],effectsVolume:[0,100,'%'],stickWidth:[48,112,'px','--stick-size'],fireWidth:[48,112,'px','--fire-size']};
 function applyCustomUI(){
@@ -5269,7 +5308,7 @@ function applyCustomUI(){
   ui.editTouch.disabled=preferences.touchMode==='drag';applyControlPosition();measureHud();
   if(preferences.touchMode==='drag')resetTouch();
 }
-function savePreferences(){try{localStorage.setItem('asteroid-patrol-custom-ui',JSON.stringify(preferences));}catch{}}
+function savePreferences(){try{localStorage.setItem(preferencesKey,JSON.stringify(preferences));}catch{}}
 for(const key of Object.keys(customRanges)){
   ui[key].oninput=()=>{
     preferences[key]=Number(ui[key].value);applyCustomUI();savePreferences();

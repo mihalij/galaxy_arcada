@@ -331,10 +331,15 @@ async function main() {
       ui.backupCancel.click();await closed;
       if(wallet.coins!==original)return false;
       snapshot.music={0:{midiTempo:90},'boss:0':{midiHighpass:4000,midiTempo:110}};
+      snapshot.interface={theme:'cyan',animatedBackground:false,controls:{touchMode:'auto',hudAlpha:76,autoStick:[48,82]}};
       await selectBackup(JSON.stringify(snapshot));
       ui.backupApply.click();
       const savedMix=JSON.parse(localStorage.getItem(zoneMusicKey));
-      const {music,...legacy}=createBackup();
+      const {music,interface:appearance,...legacy}=createBackup();
+      if(appearance.theme!=='cyan'||appearance.animatedBackground||document.body.dataset.touchMode!=='auto'||
+        ui.hudAlpha.value!=='75'||localStorage.getItem(themeKey)!=='cyan'||
+        JSON.parse(localStorage.getItem(preferencesKey)).autoStick.join()!=='48,82'||
+        parseBackup(JSON.stringify(legacy)).interface!==undefined)return false;
       return !ui.backupDialog.open&&wallet.coins===321&&best===901&&JSON.parse(localStorage.getItem(walletKey)).coins===321&&
         zoneMix(0).midiTempo===90&&savedMix['boss:0'].midiHighpass===800&&
         zoneMix('boss:0').midiTempo===110&&parseBackup(JSON.stringify(legacy)).music===undefined;
