@@ -5432,6 +5432,38 @@ function drawShieldRecharge(){
   }
   ctx.restore();
 }
+function drawPlayerEffects(){
+  const {poison,fire,electric}=player.effects;
+  if(!poison&&!fire&&!electric)return;
+  const phase=reducedMotion?0:clock;
+  ctx.save();ctx.translate(player.x,player.y);
+  if(poison){
+    ctx.strokeStyle=projectileEffects.poison.color;ctx.lineWidth=1.5;
+    ctx.globalAlpha=Math.min(.72,poison*2);
+    for(let i=0;i<5;i++){
+      const angle=i*Math.PI*.4+phase*1.8;
+      ctx.beginPath();ctx.arc(Math.cos(angle)*31,Math.sin(angle)*25,2+i%3,0,Math.PI*2);ctx.stroke();
+    }
+  }
+  if(fire){
+    ctx.globalAlpha=Math.min(.82,fire*2);
+    for(const side of [-1,1]){
+      const x=side*16,length=11+4*Math.sin(phase*13+side);
+      shape([[x-4,17],[x-3,24],[x+side,24+length],[x+5,23],[x+4,18]],projectileEffects.fire.color);
+      shape([[x-2,20],[x+side,26+length*.46],[x+2,21]],'#fff0ae');
+    }
+  }
+  if(electric){
+    ctx.strokeStyle=projectileEffects.electric.color;ctx.lineWidth=2;
+    ctx.globalAlpha=Math.min(.88,electric*2);
+    for(const side of [-1,1]){
+      const offset=3*Math.sin(phase*16+side);
+      ctx.beginPath();ctx.moveTo(side*13,-13);ctx.lineTo(side*24,-8+offset);
+      ctx.lineTo(side*17,1);ctx.lineTo(side*28,8+offset);ctx.lineTo(side*20,13);ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
 function drawShieldImpact(){
   const impact=player.shieldImpact;
   if(!impact)return;
@@ -5536,7 +5568,7 @@ function render(){
   if(player.hp){
     ship(player.x,player.y);
     if(player.hit>0||activeBonus?.id==='guard'){ctx.strokeStyle=activeBonus?.id==='guard'?'#dcaaff':'#78efe7';ctx.globalAlpha=.6;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(player.x,player.y,29,0,Math.PI*2);ctx.stroke();}
-    ctx.globalAlpha=1;drawShieldRecharge();drawShieldImpact();
+    ctx.globalAlpha=1;drawPlayerEffects();drawShieldRecharge();drawShieldImpact();
   }
   ctx.globalAlpha=1;ctx.restore();
   if(sectorBanner>0){
