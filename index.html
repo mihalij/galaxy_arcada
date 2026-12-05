@@ -5250,6 +5250,19 @@ function drawPlanetTexture(texture,x,y,r,t,index,light){
   }
   ctx.restore();
 }
+function drawPlanetMoon(x,y,r,world,orbit,light){
+  const orbitX=Math.cos(orbit)*(world.ring?2.21:1.79),orbitY=Math.sin(orbit)*.62;
+  const mx=x+orbitX*r,my=y+orbitY*r,size=Math.max(2,r*.106);
+  const alignment=orbitX*light.x+orbitY*light.y;
+  const perpendicular=Math.abs(orbitX*light.y-orbitY*light.x)/Math.hypot(light.x,light.y);
+  const eclipse=alignment<0?clamp((1.04-perpendicular)/.42,0,1)*clamp(-alignment/.65,0,1):0;
+  ctx.save();
+  ctx.globalAlpha=1-eclipse*.74;
+  const shading=ctx.createRadialGradient(mx+light.x*size*.62,my+light.y*size*.62,0,mx,my,size);
+  shading.addColorStop(0,'#e5e9f2');shading.addColorStop(.58,world.tint);shading.addColorStop(1,'#101827');
+  ctx.fillStyle=shading;ctx.beginPath();ctx.arc(mx,my,size,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+}
 function drawPlanetMotion(t,index,offsetX,offsetY,textures,front){
   const light=planetLight(index);
   for(const [worldIndex,world] of spaceScenes[index].worlds.entries()){
@@ -5262,11 +5275,7 @@ function drawPlanetMotion(t,index,offsetX,offsetY,textures,front){
     if(!world.sun&&!world.eclipse&&worldIndex===0&&(world.ring||index>=12)){
       const orbit=t*(.26+index%3*.045)+index;
       if((Math.sin(orbit)>0)!==front)continue;
-      const mx=x+Math.cos(orbit)*r*(world.ring?2.21:1.79),my=y+Math.sin(orbit)*r*.62;
-      const size=Math.max(2,r*.106);
-      const light=ctx.createRadialGradient(mx-size*.35,my-size*.38,0,mx,my,size);
-      light.addColorStop(0,'#e5e9f2');light.addColorStop(.58,world.tint);light.addColorStop(1,'#101827');
-      ctx.fillStyle=light;ctx.beginPath();ctx.arc(mx,my,size,0,Math.PI*2);ctx.fill();
+      drawPlanetMoon(x,y,r,world,orbit,light);
     }
   }
 }
