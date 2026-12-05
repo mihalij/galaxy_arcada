@@ -46,3 +46,9 @@ html[data-platform=android] #shipPreview{width:82px;height:50px}
  html[data-platform=android] #flightHud .hud-telemetry .boss-hud{grid-row:1;grid-column:3}
  html[data-platform=android] #flightHud .hud-telemetry .bonus-frame{grid-column:4}
 }
+
+@media(max-width:360px){
+  html[data-platform=android] body[data-mode] #flightHud .hud-row{
+    grid-template-columns:minmax(0,1fr) minmax(0,1.55fr) repeat(3,minmax(0,1fr)) 30px 30px;
+  }
+}

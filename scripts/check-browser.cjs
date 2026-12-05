@@ -6,6 +6,7 @@ const { createServer } = require('node:http');
 const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
+const prepareAndroidAssets = require('./prepare-android-assets.cjs');
 
 async function eventually(check, description) {
   const end = Date.now() + 10000;
@@ -91,6 +92,28 @@ async function checkTouch({send,evaluate},base){
     'Dual mode displays the joystick and fire button');
 }
 
+async function checkAndroidLayout({send,evaluate},url){
+  await send('Emulation.setDeviceMetricsOverride',{width:320,height:640,deviceScaleFactor:1,mobile:true});
+  await send('Page.navigate',{url});
+  await eventually(()=>evaluate("androidEdition&&document.body.dataset.touch==='true'"),'Android asset initialization');
+  for(const density of [100,65]){
+    const layout=await evaluate(`(()=>{
+      ui.hudDensity.value=${density};
+      ui.hudDensity.oninput();
+      const bounds=element=>element.getBoundingClientRect().toJSON();
+      const hud=bounds(ui.flightHud),menu=bounds(ui.go),distance=bounds(ui.threatReadout);
+      const tile=bounds(ui.distance.closest('.range-tile')),boss=bounds(ui.bossHud);
+      return {hud,menu,distance,tile,boss,width:innerWidth};
+    })()`);
+    const {hud,menu,distance,tile,boss,width}=layout;
+    assert(hud.left>=-1&&hud.right<=width+1&&menu.top>=hud.bottom-1&&
+      distance.width>0&&distance.right<=tile.right+1&&boss.width>0&&boss.right<=hud.right+1,
+      'Android HUD fits at density '+density+' '+JSON.stringify(layout));
+  }
+  await evaluate("ui.touchMode.value='auto';ui.touchMode.onchange();ui.go.click()");
+  await eventually(()=>evaluate("shots.length>0&&getComputedStyle(ui.touchFire).display==='none'"),'Android centered stick with autofire');
+}
+
 async function main() {
   const browserPath = process.env.BROWSER_PATH || 'google-chrome';
   const assets = new Map([
@@ -99,8 +122,15 @@ async function main() {
   ]);
   const dist = path.resolve(__dirname, '../dist');
   const files = new Map(await Promise.all([...assets.keys()].map(async name=>[name,await readFile(path.join(dist,name))])));
+  using android = require('node:fs').mkdtempDisposableSync(path.join(tmpdir(), 'patrol-android-smoke-'));
+  prepareAndroidAssets(android.path);
+  const androidPage = await readFile(path.join(android.path, 'index.html'));
   const server = createServer((request, response) => {
     const pathname = new URL(request.url, 'http://127.0.0.1').pathname;
+    if(pathname==='/android/index.html'){
+      response.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(androidPage);
+      return;
+    }
     const name = pathname === '/galaxy_arcada/' ? 'index.html' : pathname.replace(/^\/galaxy_arcada\//, '');
     if (!files.has(name)) { response.writeHead(404).end(); return; }
     response.writeHead(200, { 'Content-Type': assets.get(name) }).end(files.get(name));
@@ -391,7 +421,8 @@ async function main() {
         return !customTracks.has('boss:0')&&!rows.some(row=>row.index==='boss:0')&&rows.some(row=>row.index===0);
       }finally{db.close();}
     })()`),'Deleting boss music leaves the flight MIDI in storage');
-    console.log('Browser smoke test passed: launch, fire, pause, hangar keyboard controls, offline play and mobile input.');
+    await checkAndroidLayout(devtools,new URL('/android/index.html',base).href);
+    console.log('Browser smoke test passed: launch, fire, pause, hangar keyboard controls, offline play and Android layout.');
   }finally{
     devtools?.close();
     if(browser?.pid&&browser.exitCode===null&&browser.signalCode===null){
