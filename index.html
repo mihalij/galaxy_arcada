@@ -2471,6 +2471,7 @@ function dealDamage(target,amount){
   const rank=target===boss?wallet.levels[bossAnalyzer]:target.type==='rock'?wallet.levels[asteroidDrill]:0;
   const bonus=target===boss?.08:.12;
   target.hp-=amount*(1+rank*bonus);
+  if(target===boss&&amount>0)target.armorHitAt=time;
 }
 function loadPilotExperience(saved){
   if(!Number.isSafeInteger(saved.xp)||saved.xp<0)return 0;
@@ -4695,6 +4696,8 @@ function drawBoss(model=boss){
   const live=model===boss;
   const thrust=live&&!reducedMotion?11+3*Math.sin(clock*20):8;
   const edge=trim+'d0',dark='#101726';
+  const critical=live&&model.hp<=model.maxHp/3;
+  const impact=live?clamp(1-(time-(model.armorHitAt??-Infinity))/.15,0,1):0;
   ctx.save();
   ctx.translate(x,y);
   ctx.scale(r/42,r/42);
@@ -4727,6 +4730,21 @@ function drawBoss(model=boss){
     ctx.fillRect(mx-size*.26,my+4,size*.52,1.4);
   }
   drawBossBridge(bridge,livery);
+  if(critical){
+    ctx.save();
+    ctx.globalAlpha=reducedMotion?.72:.58+.18*Math.sin(clock*10);
+    for(const [mx,my,size] of mounts){
+      shape([[mx-2,my+size],[mx+2,my+size],[mx,my+size+5]],'#ff9b61');
+      ctx.fillRect(mx-size*.5,my+1,size,1.4);
+    }
+    ctx.restore();
+  }
+  if(impact>0){
+    ctx.save();
+    ctx.globalAlpha=impact*(reducedMotion?.18:.34);
+    for(const hull of hulls)shape(hull,'#f1f8ff','#f6fbff');
+    ctx.restore();
+  }
   ctx.restore();
 }
 const localAttackNames=[
