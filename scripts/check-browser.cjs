@@ -217,6 +217,21 @@ async function main() {
       }finally{ctx=original;}
     })()`),'Elemental projectiles have distinct silhouettes in the same color');
     assert(await evaluate(`(()=>{
+      const previous={hp:player.hp,poisonLoss:player.poisonLoss,effects:player.effects,rewards,rings};
+      try{
+        player.hp=player.maxHp-1;player.poisonLoss=1;player.effects={poison:2.5};rewards=[];rings=[];
+        updateEffectHud();
+        if(ui.effectStatus.hidden||!effectChips.poison.textContent.includes('−1 щ.')||
+          effectChips.poison.style.getPropertyValue('--effect-left')!=='50%')return false;
+        tickPlayerEffects(2.5);updateEffectHud();
+        return ui.effectStatus.hidden&&player.hp===player.maxHp&&rewards[0]?.text==='+1 щ.';
+      }finally{
+        Object.assign(player,{hp:previous.hp,poisonLoss:previous.poisonLoss,effects:previous.effects});
+        ({rewards,rings}=previous);
+        updateEffectHud();
+      }
+    })()`),'Elemental timer shows shield loss, time remaining and recovery');
+    assert(await evaluate(`(()=>{
       updateBossHud();
       if(!ui.bossAttack.hidden)return false;
       const timeBeforeWarning=zoneTime,playSound=sound,previousMode=mode;

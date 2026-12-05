@@ -856,7 +856,12 @@ html[data-platform=android] body #flightHud #bonusName{height:1em}
 body:not([data-mode=play]) #flightHud #effectStatus,#flightHud #effectStatus[hidden],#effectStatus span[hidden]{display:none}
 #effectStatus span{
  color:var(--effect-color);background:var(--ui-deep);border:1px solid currentColor;
- border-radius:4px;padding:3px 6px;font-size:clamp(10px,1.3vw,13px);font-weight:750;
+ position:relative;overflow:hidden;
+ border-radius:4px;padding:3px 6px 5px;font-size:clamp(10px,1.3vw,13px);font-weight:750;
+}
+#effectStatus span::after{
+ content:'';position:absolute;inset:auto 0 0;height:2px;background:currentColor;
+ width:var(--effect-left,0%);
 }
 #flightHud #shieldPips span.corroded{background:#80ee68;box-shadow:0 0 6px #80ee68;opacity:.7}
 </style>
@@ -3643,7 +3648,13 @@ function updateEffectHud(){
     const chip=effectChips[kind];
     const left=player.effects[kind]??0;
     chip.hidden=!left;
-    if(left){visible=true;setText(chip,effect.icon+' '+effect.name+' '+Math.ceil(left)+' с');}
+    if(left){
+      visible=true;
+      const loss=kind==='poison'&&player.poisonLoss?' −'+player.poisonLoss+' щ.':'';
+      setText(chip,effect.icon+' '+effect.name+loss+' · '+Math.ceil(left)+' с');
+      const progress=Math.ceil(clamp(left/effect.duration,0,1)*100)+'%';
+      if(chip.style.getPropertyValue('--effect-left')!==progress)chip.style.setProperty('--effect-left',progress);
+    }
   }
   ui.effectStatus.hidden=!visible;
 }
@@ -3659,8 +3670,10 @@ function tickPlayerEffects(dt){
     delete player.effects[kind];
     if(kind==='poison'){
       player.hp=Math.min(player.maxHp,player.hp+player.poisonLoss);
+      const restored=player.poisonLoss;
       player.poisonLoss=0;
-      wave(player.x,player.y,projectileEffects.poison.color,55);
+      wave(player.x,player.y,'#9fffd1',64);
+      if(restored)rewards.push({x:player.x,y:player.y-24,text:'+'+restored+' щ.',life:1.15});
     }
     if(kind==='fire')damage(1,undefined,true);
   }
