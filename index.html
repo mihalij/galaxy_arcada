@@ -3607,6 +3607,19 @@ function enemyAttack(o,dt){
 function burst(x,y,color,n=18){
   for(let i=0;i<n;i++)sparks.push({x,y,vx:rand(-175,175),vy:rand(-175,175),life:rand(.18,.65),color});
 }
+function scatterRockFragments(rock){
+  if(reducedMotion)return;
+  const count=Math.max(0,Math.min(economicalGraphics()?3:7,190-sparks.length));
+  const palette=rock.palette??rockTypes[0];
+  for(let i=0;i<count;i++){
+    const angle=i*2.39996+(rock.a??0),speed=rand(45,133);
+    sparks.push({
+      x:rock.x,y:rock.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,
+      life:rand(.32,.68),size:clamp(rock.r*rand(.12,.22),3,9),
+      color:palette.fill,facet:palette.light,angle,spin:rand(-6,6)
+    });
+  }
+}
 function steerMelee(o,x,y,speed,dt){
   const dx=x-o.x,dy=y-o.y,distance=Math.hypot(dx,dy);
   if(!distance)return;
@@ -4097,6 +4110,7 @@ function rewardEnemies(){
       rewards.push({x:o.x,y:o.y,text:'+'+coins+' 🪙',life:.9});
     }else{
       points+=25;flightTotals.rocks++;
+      scatterRockFragments(o);
       if(Math.random()<.25){
         earnFlightLoot(1);
         saveWallet();
@@ -4237,7 +4251,10 @@ function update(dt){
     for(const side of [-1,1])sparks.push({x:player.x+side*5,y:player.y+19,vx:side*rand(5,25),vy:rand(65,118),life:.20,size:2,color});
     exhaustTimer=.055;
   }
-  for(const s of sparks){s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;}
+  for(const s of sparks){
+    s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;
+    if(s.facet)s.angle+=s.spin*dt;
+  }
   objects=objects.filter(o=>o.hp>0&&o.y<h+65&&(o.type!=='rock'||(o.x>-85&&o.x<w+85)));
   shots=shots.filter(s=>!s.dead&&s.y>-20&&s.x>-45&&s.x<w+45);
   bolts=bolts.filter(b=>!b.dead&&b.y<h+20&&b.y>-20&&b.x>-20&&b.x<w+20);
@@ -5281,6 +5298,13 @@ function drawPlayerShot(shot,showTrail){
   }
   ctx.restore();
 }
+function drawRockFragment(fragment){
+  const {x,y,size,angle,color,facet}=fragment;
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+  shape([[-size*.8,-size*.3],[-size*.12,-size*.85],[size,-size*.15],[size*.36,size*.68],[-size*.49,size*.47]],color);
+  shape([[-size*.8,-size*.3],[-size*.12,-size*.85],[size,-size*.15],[-size*.1,size*.12]],facet);
+  ctx.restore();
+}
 function render(){
   const zone=currentZone();
   drawBackground();
@@ -5340,7 +5364,12 @@ function render(){
       ctx.fillStyle=b.color;ctx.beginPath();ctx.arc(b.x,b.y,b.r??5,0,Math.PI*2);ctx.fill();
     }
   }
-  for(const s of sparks){if(!inView(s.x,s.y,4))continue;ctx.globalAlpha=Math.min(1,s.life*3);ctx.fillStyle=s.color;ctx.fillRect(s.x,s.y,s.size??3,s.size??3);}
+  for(const s of sparks){
+    if(!inView(s.x,s.y,s.size??4))continue;
+    ctx.globalAlpha=Math.min(1,s.life*3);
+    if(s.facet)drawRockFragment(s);
+    else{ctx.fillStyle=s.color;ctx.fillRect(s.x,s.y,s.size??3,s.size??3);}
+  }
   ctx.font='700 16px Segoe UI, system-ui';ctx.textAlign='center';ctx.fillStyle=canvasAccent;
   for(const r of rewards){
     ctx.globalAlpha=Math.min(1,r.life*3);
