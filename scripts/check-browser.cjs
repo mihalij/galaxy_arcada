@@ -166,6 +166,17 @@ async function main() {
     assert(await evaluate(`(()=>{
       updateBossHud();
       if(!ui.bossAttack.hidden)return false;
+      const timeBeforeWarning=zoneTime,playSound=sound,previousMode=mode;
+      const cues=[];
+      try{
+        mode='play';sound=type=>cues.push(type);
+        zoneTime=bossArrival-5.01;updateBossHud();
+        if(ui.bossHud.dataset.phase!=='approach'||cues.length)return false;
+        zoneTime=bossArrival-5;updateBossHud();updateBossHud();
+        if(cues.join()!=='bossWarning'||ui.bossLabel.textContent!=='Босс близко')return false;
+      }finally{
+        zoneTime=timeBeforeWarning;sound=playSound;mode=previousMode;updateBossHud();
+      }
       spawnBoss();updateBossHud();
       if(ui.bossAttack.hidden||!ui.bossAttack.textContent.includes(bossWeapons[boss.weapon].name))return false;
       fireBossWeapon();fireBossWeapon();updateBossHud();
