@@ -118,6 +118,8 @@ async function main() {
     await eventually(()=>evaluate("typeof ui!=='undefined'&&Boolean(ui.go)"),'game initialization');
     await evaluate("ui.go.click()");
     await eventually(()=>evaluate("mode==='play'&&distance>0"),'flight start');
+    assert(await evaluate("lastOpening===zoneIndex()&&new Set(zoneOrder).size===zones.length"),
+      'An ordinary launch records its starting location and visits each location once per cycle');
     await eventually(()=>evaluate("audio?.state==='running'&&Boolean(musicBus)"),'game audio startup');
     assert(await evaluate("(()=>{ui.effectsVolume.value=0;ui.effectsVolume.oninput();return effectsBus.gain.value===0&&musicBus.gain.value>0;})()"),
       'Disabling sound effects keeps music playing');
@@ -223,7 +225,14 @@ async function main() {
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
-    await evaluate("ui.go.click();distance=100;ui.pause.click();ui.flightExit.click()");
+    assert(await evaluate(`(()=>{
+      const previous=lastOpening;
+      reset();
+      if(lastOpening!==previous)return false;
+      ui.go.click();
+      return zoneIndex()!==previous&&lastOpening===zoneIndex()&&shuffle([previous],previous).length===1;
+    })()`),'Menu resets preserve the last flown starting location, and the next launch avoids a repeat');
+    await evaluate("distance=100;ui.pause.click();ui.flightExit.click()");
     assert(await evaluate("ui.flightExitDialog.open&&document.activeElement.value==='cancel'"),'Finishing a flight requires confirmation');
     await evaluate("ui.flightExitDialog.querySelector('[value=cancel]').click()");
     assert(await evaluate("mode==='paused'&&flightHistory.length===1"),'Cancel keeps the current flight');
@@ -242,9 +251,10 @@ async function main() {
       'Shorter flight preserves the distance record');
     assert(await evaluate(`(()=>{
       const balance=wallet.coins,crystals=wallet.crystals,xp=wallet.xp,score=best,record=bestDistance,entries=flightHistory.length;
+      const opening=lastOpening;
       ui.collectionOpen.click();ui.collectionZone.value='7';renderCollection();
       ui.collectionCards.querySelector('.practice-boss').click();
-      if(mode!=='play'||trainingBoss!==7||boss.weapon!==7||ui.collection.open)return false;
+      if(mode!=='play'||trainingBoss!==7||boss.weapon!==7||ui.collection.open||lastOpening!==opening)return false;
       ui.pause.click();
       if(getComputedStyle(ui.trainingExit).display==='none')return false;
       ui.collectionOpen.click();
