@@ -552,6 +552,23 @@ async function main() {
         return alpha(40,32)>0&&alpha(36,38)===0&&ctx.getTransform().isIdentity;
       }finally{ctx=previousCtx;}
     })()`),'Missiles and splitting rounds retain distinct silhouettes without trails');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,previousBonus=activeBonus,previousX=player.x,previousY=player.y;
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=96;ctx=canvas.getContext('2d');
+      try{
+        player.x=player.y=48;
+        const alpha=(x,y)=>ctx.getImageData(x,y,1,1).data[3];
+        activeBonus=pilotBonuses.find(bonus=>bonus.id==='power');drawPlayerBoost();
+        if(alpha(48,19)===0||alpha(48,48)>0)return false;
+        ctx.clearRect(0,0,96,96);
+        activeBonus=pilotBonuses.find(bonus=>bonus.id==='guard');drawPlayerBoost();
+        if(alpha(48,48)===0||alpha(48,16)===0)return false;
+        ctx.clearRect(0,0,96,96);
+        activeBonus=pilotBonuses.find(bonus=>bonus.id==='rapid');drawPlayerBoost();
+        return alpha(72,50)>0&&alpha(48,48)===0&&ctx.globalAlpha===1;
+      }finally{ctx=previousCtx;activeBonus=previousBonus;player.x=previousX;player.y=previousY;}
+    })()`),'Each temporary boost has a distinct on-ship visual');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
