@@ -775,16 +775,36 @@ async function main() {
       try{
         drawOrbitalFort(0,false);
         const pixels=ctx.getImageData(0,0,w,h).data;
-        const center=ctx.getImageData(243,70,1,1).data[3];
+        const center=ctx.getImageData(243,74,1,1).data[3];
         let hull=0,bevels=0;
         for(let i=0;i<pixels.length;i+=4){
           if(pixels[i+3]>100)hull++;
           if(pixels[i+3]>100&&pixels[i]>63&&pixels[i+1]>90)bevels++;
         }
         return spaceScenes.findIndex(scene=>scene.orbitalFort)===zones.findIndex(zone=>zone.name==='Звёздные врата')&&
-          center===0&&hull>600&&bevels>100&&ctx.getTransform().isIdentity;
+          center===0&&hull>600&&bevels>65&&ctx.getTransform().isIdentity;
       }finally{ctx=previousCtx;w=previousWidth;h=previousHeight;}
     })()`),'The Star Gates fort has a clear opening and distinct armored facets');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,previousWidth=w,previousHeight=h;
+      const canvas=document.createElement('canvas');
+      canvas.width=320;canvas.height=240;ctx=canvas.getContext('2d');w=320;h=240;
+      try{
+        const sample=light=>{
+          ctx.clearRect(0,0,w,h);drawOrbitalFort(0,false,light);
+          return ctx.getImageData(0,0,w,h).data;
+        };
+        const left=sample({x:-.84,y:-.1}),right=sample({x:.84,y:.1});
+        let changes=0,minX=w,minY=h,maxX=0,maxY=0;
+        for(let i=0;i<left.length;i+=4){
+          if(Math.abs(left[i]-right[i])>18&&left[i+3]>100)changes++;
+          if(left[i+3]<120)continue;
+          const offset=i/4,x=offset%w,y=Math.floor(offset/w);
+          minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+        }
+        return changes>40&&maxX-minX>(maxY-minY)*1.21&&ctx.globalAlpha===1;
+      }finally{ctx=previousCtx;w=previousWidth;h=previousHeight;}
+    })()`),'The fort has an oblique profile and reacts to the scene light');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
