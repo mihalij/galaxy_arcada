@@ -1811,7 +1811,8 @@ const zones=[
   {name:'Ледяной рубеж',sky:['#1b4371','#112741','#050d20'],dust:'#b8e4ff88',boss:'Ледяная корона',color:'#a6e2ff',body:'#265888',hp:104,attack:'burst'},
   {name:'Глубины Нокса',sky:['#442052','#22132f','#090512'],dust:'#eba7ff70',boss:'Тень Нокса',color:'#ff95dc',body:'#76396b',hp:123,attack:'spiral'},
   {name:'Багровая пустошь',sky:['#642c2c','#351521','#160811'],dust:'#ffc18378',boss:'Багровый линкор',color:'#ff7375',body:'#803044',hp:145,attack:'burst'},
-  {name:'Звёздные врата',sky:['#315b52','#172e43','#080b1b'],dust:'#d9ffab86',boss:'Хранитель врат',color:'#e2ffa6',body:'#42644f',hp:172,attack:'spiral'},
+  // Keep the retired slot so existing per-location MIDI keys still refer to the same locations.
+  {retired:true,name:'Звёздные врата',sky:['#315b52','#172e43','#080b1b'],dust:'#d9ffab86',boss:'Хранитель врат',color:'#e2ffa6',body:'#42644f',hp:172,attack:'spiral'},
   {"name":"Штормовой ореол","sky":["#1c4963","#082735","#041019"],"dust":"#65eaff77","boss":"Генератор шторма","color":"#6ff0ff","body":"#1b6779","hp":184,"attack":"spiral"},
   {"name":"Пустыня антиматерии","sky":["#572a65","#231a42","#10051b"],"dust":"#db84ff77","boss":"Коллапсар","color":"#e99aff","body":"#683c7a","hp":198,"attack":"fan"},
   {"name":"Верфи потерянного флота","sky":["#54502b","#252226","#0d0a11"],"dust":"#ffdd8f75","boss":"Адмиральский флагман","color":"#ffe284","body":"#6b5430","hp":215,"attack":"burst"},
@@ -1821,6 +1822,7 @@ const zones=[
   {"name":"Сапфировый прилив","sky":["#224a76","#17244a","#060d20"],"dust":"#a1d9ff7d","boss":"Левиафан прилива","color":"#a9e5ff","body":"#315b81","hp":289,"attack":"spiral"},
   {"name":"Сад дальних комет","sky":["#403063","#1b3645","#080c1a"],"dust":"#f8a5ff75","boss":"Кометный архитектор","color":"#f9aaf0","body":"#64437c","hp":315,"attack":"fan"}
 ];
+const activeZoneIds=zones.flatMap((zone,index)=>zone.retired?[]:[index]);
 const flightEvents=[
   {id:'belt',name:'Пояс астероидов',hint:'Врагов нет. Впереди плотный поток обломков.',duration:8,rocks:.24,enemies:false},
   {id:'raid',name:'Налёт перехватчиков',hint:'Противники заходят с обеих сторон.',duration:6,rocks:1.55,enemies:true},
@@ -1850,7 +1852,7 @@ function shuffle(items,avoidFirst){
   }
   return next;
 }
-function zoneIndex(){return zoneOrder[sector%zones.length];}
+function zoneIndex(){return zoneOrder[sector%activeZoneIds.length];}
 function announce(text,seconds=3){
   setText(ui.flightNotice,text);
   noticeLeft=seconds;ui.flightNotice.hidden=false;
@@ -2289,10 +2291,11 @@ function refreshZoneMusic(){
   ui.midiTempoValue.value=mix.midiTempo+'%';
 }
 function setupZoneMusic(){
-  zones.forEach((zone,index)=>{
+  for(const index of activeZoneIds){
+    const zone=zones[index];
     const option=document.createElement('option');
     option.value=index;option.textContent=zone.name;ui.musicZone.append(option);
-  });
+  }
   const library=(async()=>{
     try{
       const db=await openMidiLibrary();
@@ -2725,8 +2728,8 @@ function renderFlightHistory(){
     row.append(heading,format('distance')+' км'+location+' · Противники '+format('enemies')+
       ' · Боссы '+format('bosses')+' · Астероиды '+format('rocks')+
       ' · '+format('coins')+' 🪙 · '+format('crystals')+' 💎');
-    const index=zones.findIndex(zone=>zone.name===entry.location);
-    if(index>=0){
+    const index=activeZoneIds.find(index=>zones[index].name===entry.location);
+    if(index!==undefined){
       const enemies=document.createElement('button');
       enemies.type='button';enemies.textContent='Противники локации';
       enemies.setAttribute('aria-haspopup','dialog');
@@ -2912,7 +2915,7 @@ function reset(practice=null){
   activeBonus=null;bonusLeft=bonusTotal=0;rareTimer=rareCarrierDelay();
   distance=eventTime=0;event=null;queueEvent();eventBag=shuffle(flightEvents,lastEvent);
   if(practice===null){
-    zoneOrder=shuffle(zones.map((_,i)=>i),lastOpening);
+    zoneOrder=shuffle(activeZoneIds,lastOpening);
   }else zoneOrder=[practice];
   caches=[];lightning=null;bossHazards=[];bossWreck=null;transitionImage=null;transitionLeft=noticeLeft=0;ui.flightNotice.hidden=true;
   sector=0;zoneTime=0;boss=null;sectorBanner=3;noteStep=0;stopMusic();
@@ -3106,8 +3109,8 @@ function hud(){
   const threatHint='До усиления: '+ui.threatRemaining.textContent+' · урон противника: '+enemyHitDamage();
   if(ui.difficulty.title!==threatHint)ui.difficulty.title=threatHint;
   setText(ui.difficulty,(difficultyRank()+1)+'/'+zones.length);
-  ui.roundLabel.hidden=sector<zones.length&&!distanceTier();
-  if(!ui.roundLabel.hidden)setText(ui.roundLabel,'Круг '+(Math.floor(sector/zones.length)+1)+' · угроза '+(distanceTier()+1));
+  ui.roundLabel.hidden=sector<activeZoneIds.length&&!distanceTier();
+  if(!ui.roundLabel.hidden)setText(ui.roundLabel,'Круг '+(Math.floor(sector/activeZoneIds.length)+1)+' · угроза '+(distanceTier()+1));
   setText(ui.distance,numberFormat.format(Math.floor(distance)));
   ui.eventNotice.hidden=!event||mode!=='play';
   if(event)setText(ui.eventNotice,event.name+' · '+Math.ceil(eventTime)+' с. '+event.hint);
@@ -3181,7 +3184,7 @@ ui.trainingExit.onclick=()=>{
   setText(ui.go,'Взлететь');ui.go.focus();
 };
 function startBossTraining(index){
-  if(mode==='play'||mode==='paused')return;
+  if(mode==='play'||mode==='paused'||!activeZoneIds.includes(index))return;
   if(ui.collection.open)ui.collection.close();
   reset(index);spawnBoss();setMode('play');unlockSound();
   announce('Тренировка · '+currentZone().boss,3);
@@ -3891,9 +3894,9 @@ const bossCounterattacks=[
 let bossHazards=[];
 function spawnBoss(){
   const zone=currentZone(),rank=difficultyRank(),weapon=zoneIndex();
-  const intensity=1.18+rank*.065+weapon*.018+Math.min(3,Math.floor(sector/zones.length))*.1;
+  const intensity=1.18+rank*.065+weapon*.018+Math.min(3,Math.floor(sector/activeZoneIds.length))*.1;
   const adjustedIntensity=intensity*distancePressure()**.63;
-  const hp=Math.round((zoneCombat[rank].pace*zones[rank].hp+(zone.hp-38)*.06+Math.max(0,sector-zones.length+1)*14)*5.25)+distanceArmor(distance);
+  const hp=Math.round((zoneCombat[rank].pace*zones[rank].hp+(zone.hp-38)*.06+Math.max(0,sector-activeZoneIds.length+1)*14)*5.25)+distanceArmor(distance);
   boss={x:w/2,y:-85,r:Math.min(w*.20,60+weapon%4*3),hp,maxHp:hp,fire:1.6,attack:zone.attack,name:zone.boss,color:zone.color,body:zone.body,volley:0,weapon,intensity:adjustedIntensity,dodge:0,evade:0};
   bolts=[];bossHazards=[];enemyMines=[];zoneWarnings=[];sectorBanner=2.2;noteStep=0;nextNote=0;
 }
@@ -4230,7 +4233,7 @@ function finishBoss(){
   captureLocation();
   const previous=zoneIndex();
   boss=null;bolts=[];bossHazards=[];enemyMines=[];zoneWarnings=[];caches=[];lightning=null;objects=objects.filter(o=>o.type==='rock');sector++;
-  if(sector%zones.length===0)zoneOrder=shuffle(zoneOrder,previous);
+  if(sector%activeZoneIds.length===0)zoneOrder=shuffle(zoneOrder,previous);
   zoneTime=0;event=null;eventTime=0;queueEvent();
   announce('Босс побеждён · Щит восстановлен · '+currentZone().name,4);sectorBanner=3;noteStep=0;nextNote=0;enemyTimer=2;
   player.hp=player.maxHp;player.repair=0;player.poisonLoss=0;player.effects={};
@@ -4957,7 +4960,8 @@ function renderCollection(){
   ui.collectionBosses.setAttribute('aria-pressed',String(showBosses));
   ui.collectionEnemies.setAttribute('aria-pressed',String(!showBosses));
   const cards=[];
-  for(const [index,zone] of zones.entries()){
+  for(const index of activeZoneIds){
+    const zone=zones[index];
     if(selection!=='all'&&selection!==String(index))continue;
     if(showBosses){
       const alternate=bossCounterattacks[index];
@@ -4990,7 +4994,8 @@ function renderCollection(){
   ui.collectionCards.parentElement.scrollTop=0;
   setText(ui.collectionCount,cards.length?'Карточек: '+cards.length:'В этой локации нет противников с выбранным эффектом.');
 }
-for(const [index,zone] of zones.entries()){
+for(const index of activeZoneIds){
+  const zone=zones[index];
   const option=document.createElement('option');option.value=String(index);option.textContent=zone.name;
   ui.collectionZone.append(option);
 }
@@ -5017,13 +5022,13 @@ function celestialGlow(x,y,r,color){
 }
 const spaceScenes=[
   {cloud:[.78,.44,.67,.40,-.36,.63],worlds:[{x:.77,y:.42,r:.12,tint:'#748baf',bands:3,ring:0}]},
-  {cloud:[.46,.52,.67,.38,.42,1.08],worlds:[{x:.81,y:.56,r:.068,tint:'#8e75ad',bands:0,ring:0}]},
+  {cloud:[.49,.47,.86,.27,.54,1.19],worlds:[{x:.78,y:.64,r:.058,tint:'#8e75ad',bands:0,ring:0},{x:.88,y:.56,r:.025,tint:'#b7a5cc',bands:0,ring:0}]},
   {cloud:[.58,.41,.69,.32,-.32,.82],worlds:[{x:.68,y:.47,r:.135,tint:'#7db6ad',bands:7,ring:1}]},
-  {cloud:[.37,.64,.59,.56,.45,.69],worlds:[{x:.28,y:.48,r:.097,tint:'#bb8b79',bands:0,ring:0},{x:.21,y:.32,r:.033,tint:'#a391a1',bands:0,ring:0}]},
-  {cloud:[.68,.37,.74,.34,-.6,.89],worlds:[{x:.80,y:.51,r:.17,tint:'#a1cbe8',bands:8,ring:1}]},
+  {cloud:[.37,.64,.59,.56,.45,.69],worlds:[{x:.04,y:.55,r:.26,tint:'#bb8b79',bands:0,ring:0},{x:.30,y:.35,r:.036,tint:'#a391a1',bands:0,ring:0}]},
+  {cloud:[.78,.31,.48,.22,-.58,.59],worlds:[{x:.75,y:.46,r:.145,tint:'#a1cbe8',bands:8,ring:1}]},
   {cloud:[.36,.47,.63,.61,.15,.65],worlds:[{x:.34,y:.51,r:.133,tint:'#866ba7',bands:0,ring:0,eclipse:true}]},
   {cloud:[.53,.61,.59,.33,-.36,.87],worlds:[{x:.61,y:.48,r:.043,tint:'#ffae85',sun:true},{x:.74,y:.54,r:.027,tint:'#ffe9b2',sun:true}]},
-  {cloud:[.52,.46,.54,.32,.28,1.1],orbitalFort:true,worlds:[{x:.51,y:.60,r:.093,tint:'#afc990',bands:4,ring:1}]},
+  {cloud:[.52,.46,.54,.32,.28,1.1],worlds:[{x:.51,y:.60,r:.093,tint:'#afc990',bands:4,ring:1}]},
   {cloud:[.55,.47,.77,.41,-.47,1.18],worlds:[{x:.18,y:.43,r:.11,tint:'#6caac8',bands:5,ring:0}]},
   {cloud:[.64,.52,.62,.51,.1,.79],worlds:[{x:.74,y:.45,r:.12,tint:'#a085c7',bands:0,ring:0,eclipse:true}]},
   {cloud:[.51,.64,.70,.34,-.21,.60],derelictDock:true,worlds:[{x:.26,y:.52,r:.13,tint:'#a69264',bands:6,ring:0},{x:.33,y:.32,r:.045,tint:'#a29396',bands:0,ring:0}]},
@@ -5270,10 +5275,21 @@ function drawPlanetMoon(x,y,r,world,orbit,light){
   const perpendicular=Math.abs(orbitX*light.y-orbitY*light.x)/Math.hypot(light.x,light.y);
   const eclipse=alignment<0?clamp((1.04-perpendicular)/.42,0,1)*clamp(-alignment/.65,0,1):0;
   ctx.save();
-  ctx.globalAlpha=1-eclipse*.74;
-  const shading=ctx.createRadialGradient(mx+light.x*size*.62,my+light.y*size*.62,0,mx,my,size);
-  shading.addColorStop(0,'#e5e9f2');shading.addColorStop(.58,world.tint);shading.addColorStop(1,'#101827');
-  ctx.fillStyle=shading;ctx.beginPath();ctx.arc(mx,my,size,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(mx,my,size,0,Math.PI*2);ctx.clip();
+  const shading=ctx.createRadialGradient(mx+light.x*size*.61,my+light.y*size*.61,0,mx,my,size);
+  shading.addColorStop(0,'#dbe1eb');shading.addColorStop(.52,world.tint);shading.addColorStop(1,'#0e1625');
+  ctx.fillStyle=shading;ctx.fillRect(mx-size,my-size,size*2,size*2);
+  if(size>=3){
+    for(const [u,v,radius] of [[-.35,-.18,.23],[.25,.25,.16],[.24,-.39,.11]]){
+      const craterX=mx+u*size,craterY=my+v*size;
+      ctx.fillStyle='#e2e8f644';ctx.beginPath();
+      ctx.arc(craterX-light.x*size*.06,craterY-light.y*size*.06,size*radius,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#12192366';ctx.beginPath();
+      ctx.arc(craterX,craterY,size*radius*.8,0,Math.PI*2);ctx.fill();
+    }
+  }
+  ctx.globalAlpha=eclipse*.87;
+  ctx.fillStyle='#080e1a';ctx.fillRect(mx-size,my-size,size*2,size*2);
   ctx.restore();
 }
 function drawPlanetMotion(t,index,offsetX,offsetY,textures,front){
@@ -5419,42 +5435,6 @@ function drawDerelictDock(time,economy){
   }
   ctx.restore();
 }
-function drawOrbitalFort(time,economy,light=planetLight(6)){
-  const scale=Math.min(w,h)*.0032,tilt=.25+Math.sin(time*.07)*.045;
-  const armor=[[29,-18],[47,-27],[58,-17],[61,-6],[51,5],[34,10],[28,4]];
-  ctx.save();
-  ctx.translate(w*.76+Math.sin(time*.085)*7,h*.31+Math.sin(time*.1)*5);
-  ctx.rotate(tilt);ctx.scale(scale,scale*.69);
-  ctx.save();ctx.translate(3,8);ctx.globalAlpha=.76;
-  for(let i=0;i<6;i++){
-    ctx.save();ctx.rotate(i*Math.PI/3);shape(armor,'#111d26','#354743');ctx.restore();
-  }
-  ctx.restore();
-  for(let i=0;i<6;i++){
-    const angle=i*Math.PI/3;
-    const facing=clamp(.52+(Math.cos(tilt+angle)*light.x+Math.sin(tilt+angle)*light.y)*.48,.23,.94);
-    ctx.save();ctx.rotate(angle);ctx.globalAlpha=.76;
-    shape(armor,'#26343a','#526d66');
-    ctx.globalAlpha=facing*.76;
-    shape([[35,-17],[48,-23],[55,-15],[47,-13],[33,-8]],'#789389','#9fb39d');
-    ctx.globalAlpha=.76;
-    shape([[41,-15],[50,-15],[55,-9],[50,-4],[42,-4],[38,-9]],'#1b2b32','#65877c');
-    shape([[31,3],[38,6],[51,1],[57,-5],[59,2],[49,12],[32,14]],'#111e29','#465e5d');
-    if(!economy){
-      ctx.fillStyle='#9cae8c';
-      for(let x=45;x<=51;x+=3)ctx.fillRect(x,-10,1,3);
-      shape([[52,-22],[59,-28],[63,-25],[61,-21],[56,-19]],'#50665d','#9bad90');
-    }
-    const pulse=(.22+.24*Math.max(0,Math.sin(time*1.15+i*1.9))**5)*(.57+facing*.43);
-    ctx.globalAlpha=pulse;ctx.fillStyle='#ceffc3';ctx.fillRect(54,-7,3,2);
-    ctx.restore();
-  }
-  ctx.globalAlpha=.62;ctx.strokeStyle='#829b8c';ctx.lineWidth=1.5;
-  ctx.beginPath();ctx.arc(0,0,30,0,Math.PI*2);ctx.stroke();
-  ctx.strokeStyle='#4a6863';ctx.lineWidth=1;
-  ctx.beginPath();ctx.arc(0,0,24,0,Math.PI*2);ctx.stroke();
-  ctx.restore();
-}
 function drawBackground(){
   const index=zoneIndex(),economy=economicalGraphics();
   const scale=Math.min(economy?.43:.66,(economy?520:820)/Math.max(1,w),(economy?440:620)/Math.max(1,h));
@@ -5472,7 +5452,6 @@ function drawBackground(){
   drawMovingStars(drift,backdropCache.movingStars);
   if(animatedBackground&&!reducedMotion)drawDistantComet(drift,index,economy);
   if(spaceScenes[index].derelictDock)drawDerelictDock(reducedMotion?0:drift,economy);
-  if(spaceScenes[index].orbitalFort)drawOrbitalFort(reducedMotion?0:drift,economy,planetLight(index));
   const sx=w/backdropCache.detailWidth,sy=h/backdropCache.detailHeight,px=backdropCache.padding*sx,py=backdropCache.padding*sy;
   const shiftX=Math.sin(drift*.14)*8,shiftY=Math.cos(drift*.105)*7;
   drawPlanetMotion(drift,index,shiftX,shiftY,backdropCache.textures,false);

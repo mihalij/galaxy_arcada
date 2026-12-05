@@ -182,7 +182,7 @@ async function main() {
     })()`),'Preview respects the saved mute and music volume settings');
     await evaluate("ui.go.click()");
     await eventually(()=>evaluate("mode==='play'&&distance>0"),'flight start');
-    assert(await evaluate("lastOpening===zoneIndex()&&new Set(zoneOrder).size===zones.length"),
+    assert(await evaluate("lastOpening===zoneIndex()&&new Set(zoneOrder).size===activeZoneIds.length&&zoneOrder.every(index=>!zones[index].retired)"),
       'An ordinary launch records its starting location and visits each location once per cycle');
     await eventually(()=>evaluate("audio?.state==='running'&&Boolean(musicBus)"),'game audio startup');
     assert(await evaluate("(()=>{ui.effectsVolume.value=0;ui.effectsVolume.oninput();return effectsBus.gain.value===0&&musicBus.gain.value>0;})()"),
@@ -718,8 +718,8 @@ async function main() {
         const world={ring:1,tint:'#b8d5ff'},light={x:-.84,y:0,z:.54};
         drawPlanetMoon(120,60,30,world,0,light);
         drawPlanetMoon(120,60,30,world,Math.PI,light);
-        const shade=ctx.getImageData(186,60,1,1).data[3],day=ctx.getImageData(54,60,1,1).data[3];
-        return shade>0&&day>shade*2&&ctx.globalAlpha===1;
+        const shade=ctx.getImageData(186,60,1,1).data,day=ctx.getImageData(54,60,1,1).data;
+        return shade[3]>230&&day[3]>230&&day[2]>shade[2]*2&&ctx.globalAlpha===1;
       }finally{ctx=previousCtx;}
     })()`),'A moon dims behind the planet and stays lit on the star-facing side');
     assert(await evaluate(`(()=>{
@@ -769,42 +769,13 @@ async function main() {
       }finally{ctx=previousCtx;}
     })()`),'Damaged asteroids have a dark-backed integrity meter with an amber critical fill');
     assert(await evaluate(`(()=>{
-      const previousCtx=ctx,previousWidth=w,previousHeight=h;
-      const canvas=document.createElement('canvas');
-      canvas.width=320;canvas.height=240;ctx=canvas.getContext('2d');w=320;h=240;
-      try{
-        drawOrbitalFort(0,false);
-        const pixels=ctx.getImageData(0,0,w,h).data;
-        const center=ctx.getImageData(243,74,1,1).data[3];
-        let hull=0,bevels=0;
-        for(let i=0;i<pixels.length;i+=4){
-          if(pixels[i+3]>100)hull++;
-          if(pixels[i+3]>100&&pixels[i]>63&&pixels[i+1]>90)bevels++;
-        }
-        return spaceScenes.findIndex(scene=>scene.orbitalFort)===zones.findIndex(zone=>zone.name==='Звёздные врата')&&
-          center===0&&hull>600&&bevels>65&&ctx.getTransform().isIdentity;
-      }finally{ctx=previousCtx;w=previousWidth;h=previousHeight;}
-    })()`),'The Star Gates fort has a clear opening and distinct armored facets');
-    assert(await evaluate(`(()=>{
-      const previousCtx=ctx,previousWidth=w,previousHeight=h;
-      const canvas=document.createElement('canvas');
-      canvas.width=320;canvas.height=240;ctx=canvas.getContext('2d');w=320;h=240;
-      try{
-        const sample=light=>{
-          ctx.clearRect(0,0,w,h);drawOrbitalFort(0,false,light);
-          return ctx.getImageData(0,0,w,h).data;
-        };
-        const left=sample({x:-.84,y:-.1}),right=sample({x:.84,y:.1});
-        let changes=0,minX=w,minY=h,maxX=0,maxY=0;
-        for(let i=0;i<left.length;i+=4){
-          if(Math.abs(left[i]-right[i])>18&&left[i+3]>100)changes++;
-          if(left[i+3]<120)continue;
-          const offset=i/4,x=offset%w,y=Math.floor(offset/w);
-          minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
-        }
-        return changes>40&&maxX-minX>(maxY-minY)*1.21&&ctx.globalAlpha===1;
-      }finally{ctx=previousCtx;w=previousWidth;h=previousHeight;}
-    })()`),'The fort has an oblique profile and reacts to the scene light');
+      const index=zones.findIndex(zone=>zone.retired);
+      ui.collectionZone.value='all';renderCollection();
+      return activeZoneIds.length===15&&!zoneOrder.includes(index)&&
+        ![...ui.collectionZone.options,...ui.musicZone.options].some(option=>option.value===String(index))&&
+        !ui.collectionCards.textContent.includes(zones[index].boss)&&typeof drawOrbitalFort==='undefined'&&
+        normalizeZoneMixes({8:{midiTempo:115}})[8].midiTempo===115;
+    })()`),'The retired location is absent from the route and catalogs without renumbering MIDI slots');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
@@ -858,10 +829,10 @@ async function main() {
       if(ui.collectionEffectFilter.hidden||!cards.length||cards.some(card=>!card.textContent.includes('☣ Яд')))return false;
       ui.collectionZone.value='0';renderCollection();
       if(ui.collectionCards.children.length||!ui.collectionCount.textContent.includes('нет противников'))return false;
-      ui.collectionBosses.click();ui.collectionZone.value='7';renderCollection();
+      ui.collectionBosses.click();ui.collectionZone.value='8';renderCollection();
       if(!ui.collectionEffectFilter.hidden)return false;
       ui.collectionCards.querySelector('.practice-boss').click();
-      if(mode!=='play'||trainingBoss!==7||boss.weapon!==7||ui.collection.open||lastOpening!==opening)return false;
+      if(mode!=='play'||trainingBoss!==8||boss.weapon!==8||ui.collection.open||lastOpening!==opening)return false;
       ui.pause.click();
       if(getComputedStyle(ui.trainingExit).display==='none')return false;
       ui.collectionOpen.click();
@@ -871,7 +842,7 @@ async function main() {
       const safe=mode==='over'&&trainingWon&&ui.flightSummary.hidden&&wallet.coins===balance&&wallet.crystals===crystals&&wallet.xp===xp&&best===score&&bestDistance===record&&flightHistory.length===entries;
       const elapsed=ui.description.textContent.includes('Время боя 0:00');
       ui.trainingRetry.click();
-      const retry=mode==='play'&&trainingBoss===7&&boss.weapon===7&&time===0&&ui.trainingRetry.hidden;
+      const retry=mode==='play'&&trainingBoss===8&&boss.weapon===8&&time===0&&ui.trainingRetry.hidden;
       player.hp=1;player.hit=0;damage();
       const repeatsAfterLoss=!ui.trainingRetry.hidden;
       ui.go.click();
