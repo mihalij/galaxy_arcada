@@ -127,6 +127,16 @@ async function main() {
     devtools = connect(page.webSocketDebuggerUrl);
     const { evaluate, send } = devtools;
     await eventually(()=>evaluate("typeof ui!=='undefined'&&Boolean(ui.go)"),'game initialization');
+    assert(await evaluate(`(()=>{
+      const previousMuted=muted,previousVolume=preferences.musicVolume;
+      try{
+        setMuted(true);ui.midiPreview.click();
+        if(previewZone!==null||!muted||localStorage.getItem('asteroid-patrol-mute')!=='1'||
+          !ui.midiMessage.textContent.includes('Включи звук'))return false;
+        setMuted(false);preferences.musicVolume=0;ui.midiPreview.click();
+        return previewZone===null&&ui.midiMessage.textContent.includes('громкость музыки');
+      }finally{setMuted(previousMuted);preferences.musicVolume=previousVolume;}
+    })()`),'Preview respects the saved mute and music volume settings');
     await evaluate("ui.go.click()");
     await eventually(()=>evaluate("mode==='play'&&distance>0"),'flight start');
     assert(await evaluate("lastOpening===zoneIndex()&&new Set(zoneOrder).size===zones.length"),

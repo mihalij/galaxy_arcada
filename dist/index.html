@@ -2309,7 +2309,11 @@ function setupZoneMusic(){
   };
   ui.midiPreview.onclick=()=>{
     if(previewZone!==null){stopMusic();return;}
-    setMuted(false);
+    if(muted||preferences.musicVolume===0){
+      setText(ui.midiMessage,muted?'Включи звук, чтобы прослушать трек.':'Увеличь громкость музыки, чтобы прослушать трек.');
+      return;
+    }
+    setText(ui.midiMessage,'');
     previewZone=Number(ui.musicZone.value);noteStep=0;nextNote=0;
     ui.midiPreview.textContent='Остановить';
     unlockSound();
