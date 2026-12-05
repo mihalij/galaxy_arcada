@@ -460,7 +460,23 @@ async function main() {
       ui.midiDefaults.click();
       return zoneMix('boss:0').midiTempo===100&&zoneMix(0).midiTempo===85;
     })()`),'Each MIDI mode can adjust and reset its mix independently');
+    assert(await evaluate(`(async()=>{
+      const store=midiStorage;
+      try{
+        midiStorage=(...args)=>args[1]==='put'?Promise.reject(Error('Quota')):store(...args);
+        ui.musicZone.value='1';ui.midiPreviewMode.value='flight';
+        const data=Uint8Array.from(atob(originalMidi[1].data),char=>char.charCodeAt(0));
+        const transfer=new DataTransfer();
+        transfer.items.add(new File([data],'temporary.mid',{type:'audio/midi'}));
+        ui.midiUpload.files=transfer.files;
+        await ui.midiUpload.onchange();
+        ui.midiPreviewMode.value='boss';ui.midiPreviewMode.onchange();
+        ui.midiPreviewMode.value='flight';ui.midiPreviewMode.onchange();
+        return customTracks.get(1)?.temporary&&ui.midiTrack.textContent.includes('Только до закрытия игры')&&!ui.midiExport.hidden;
+      }finally{midiStorage=store;}
+    })()`),'A MIDI track that cannot be stored stays visibly temporary and downloadable');
     await checkTouch(devtools,base);
+    assert(await evaluate("!customTracks.has(1)"),'Temporary MIDI is absent after navigation');
     assert(await evaluate("zoneMix(0).midiTempo===85&&zoneMix('boss:0').midiTempo===100"),'The flight and boss mixes remain separate after reload');
     await eventually(()=>evaluate("customTracks.get(0)?.name==='custom-flight.mid'&&customTracks.get('boss:0')?.name==='custom-boss.mid'"),'both MIDI slots reload');
     assert(await evaluate(`(async()=>{
