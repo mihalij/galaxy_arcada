@@ -1947,19 +1947,20 @@ function originalTrack(index,battle=false){
   library.set(index,music);
   return music;
 }
+const midiSlotKey=(index,battle)=>battle?'boss:'+index:index;
 const defaultZoneMix={midiHighpass:20,midiLowpass:20000,midiTempo:100,midiInstrument:'file'};
 let zoneMixes={};
 try{zoneMixes=JSON.parse(localStorage.getItem('asteroid-patrol-zone-music'))??{};}catch{}
-function zoneMix(index){return {...defaultZoneMix,...zoneMixes[index]};}
+function zoneMix(slot){return {...defaultZoneMix,...zoneMixes[slot]};}
 function saveZoneMixes(){
   try{localStorage.setItem('asteroid-patrol-zone-music',JSON.stringify(zoneMixes));}catch{}
   filteredZone=-1;
   refreshZoneMusic();
 }
-function filterMusic(index){
-  if(!musicBus||filteredZone===index)return;
-  filteredZone=index;
-  const mix=zoneMix(index),at=audio.currentTime;
+function filterMusic(slot){
+  if(!musicBus||filteredZone===slot)return;
+  filteredZone=slot;
+  const mix=zoneMix(slot),at=audio.currentTime;
   musicHighpass.frequency.setTargetAtTime(mix.midiHighpass,at,.035);
   musicLowpass.frequency.setTargetAtTime(Math.min(mix.midiLowpass,(audio.sampleRate||48000)*.49),at,.035);
 }
@@ -2157,14 +2158,14 @@ function scheduleMidiNote(session,note,at,options){
     overtone.start(at);overtone.stop(at+duration+.055);
   }
 }
-function scheduleMidi(index,track){
+function scheduleMidi(slot,track){
   let session=activeMidi;
-  const options=zoneMix(index),speed=options.midiTempo/100;
+  const options=zoneMix(slot),speed=options.midiTempo/100;
   const now=audio.currentTime;
-  if(!session||session.track!==track||session.index!==index||session.speed!==speed||session.instrument!==options.midiInstrument){
+  if(!session||session.track!==track||session.slot!==slot||session.speed!==speed||session.instrument!==options.midiInstrument){
     stopMidi();
     const bus=audio.createGain();bus.connect(musicBus);
-    session=activeMidi={index,track,speed,instrument:options.midiInstrument,bus,nodes:new Set(),start:now+.045,next:0};
+    session=activeMidi={slot,track,speed,instrument:options.midiInstrument,bus,nodes:new Set(),start:now+.045,next:0};
   }
   const span=track.duration/speed+.1;
   if(now>=session.start+span){
@@ -2196,11 +2197,10 @@ function midiStorage(db,method,value){
     transaction.onabort=transaction.onerror=()=>reject(transaction.error??request.error);
   });
 }
-const midiTrackKey=(index,battle)=>battle?'boss:'+index:index;
 function refreshZoneMusic(){
-  const index=Number(ui.musicZone.value),mix=zoneMix(index);
-  const battle=ui.midiPreviewMode.value==='boss';
-  const track=customTracks.get(midiTrackKey(index,battle));
+  const index=Number(ui.musicZone.value),battle=ui.midiPreviewMode.value==='boss';
+  const slot=midiSlotKey(index,battle),mix=zoneMix(slot);
+  const track=customTracks.get(slot);
   const source=track??originalTrack(index,battle);
   const entry=(battle?bossMidi:originalMidi)[index];
   ui.midiTrack.textContent=source?source.name+' · '+Math.round(source.duration)+' с':'Встроенная музыка локации';
@@ -2235,21 +2235,21 @@ function setupZoneMusic(){
   };
   for(const key of Object.keys(defaultZoneMix)){
     ui[key].oninput=()=>{
-      const index=Number(ui.musicZone.value);
-      zoneMixes[index]={...zoneMix(index),[key]:key==='midiInstrument'?ui[key].value:Number(ui[key].value)};
+      const slot=midiSlotKey(Number(ui.musicZone.value),ui.midiPreviewMode.value==='boss');
+      zoneMixes[slot]={...zoneMix(slot),[key]:key==='midiInstrument'?ui[key].value:Number(ui[key].value)};
       saveZoneMixes();
     };
   }
   ui.midiPreviewMode.onchange=()=>{ui.midiMessage.textContent='';refreshZoneMusic();};
   ui.midiDefaults.onclick=()=>{
-    const index=Number(ui.musicZone.value);
-    delete zoneMixes[index];
+    const slot=midiSlotKey(Number(ui.musicZone.value),ui.midiPreviewMode.value==='boss');
+    delete zoneMixes[slot];
     saveZoneMixes();
     ui.midiMessage.textContent='Стандартные настройки восстановлены.';
   };
   ui.midiUpload.onchange=async()=>{
     const file=ui.midiUpload.files[0],index=Number(ui.musicZone.value);
-    const battle=ui.midiPreviewMode.value==='boss',key=midiTrackKey(index,battle);
+    const battle=ui.midiPreviewMode.value==='boss',key=midiSlotKey(index,battle);
     const slot=(battle?'бой с боссом':'полёт')+' · '+zones[index].name;
     ui.midiUpload.value='';
     if(!file)return;
@@ -2267,7 +2267,7 @@ function setupZoneMusic(){
   };
   ui.midiRemove.onclick=async()=>{
     const index=Number(ui.musicZone.value),battle=ui.midiPreviewMode.value==='boss';
-    const key=midiTrackKey(index,battle);
+    const key=midiSlotKey(index,battle);
     if(ui.midiUpload.disabled||!customTracks.has(key))return;
     ui.midiUpload.disabled=true;ui.midiRemove.disabled=true;
     try{
@@ -2313,12 +2313,13 @@ const suiteRhythms=[[0,2,5,7,10,13],[0,3,6,9,12],[0,2,4,8,11,14],[0,4,6,8,12,15]
 function playMusic(index=zoneIndex(),preview=false){
   if(muted||!audio||audio.state!=='running'||!audioBus)return;
   if(!musicBus)connectMusic();
-  filterMusic(index);
   musicBus.gain.value=preview?preferences.musicVolume/100:musicLevel();
   const battle=preview?ui.midiPreviewMode.value==='boss':Boolean(boss);
-  const track=customTracks.get(midiTrackKey(index,battle))??originalTrack(index,battle);
+  const slot=midiSlotKey(index,battle);
+  filterMusic(slot);
+  const track=customTracks.get(slot)??originalTrack(index,battle);
   ambientBus.gain.value=track?0:1;
-  if(track){scheduleMidi(index,track);return;}
+  if(track){scheduleMidi(slot,track);return;}
   stopMidi();
   if(audio.currentTime+.06<nextNote)return;
   const [root,tempo,voicing,melody]=ambientTunes[index];

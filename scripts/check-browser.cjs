@@ -337,7 +337,17 @@ async function main() {
       }
       return true;
     })()`),'Uploading a boss MIDI uses a separate slot from flight music');
+    assert(await evaluate(`(()=>{
+      ui.midiPreviewMode.value='flight';ui.midiPreviewMode.onchange();
+      ui.midiTempo.value=85;ui.midiTempo.oninput();
+      ui.midiPreviewMode.value='boss';ui.midiPreviewMode.onchange();
+      if(ui.midiTempo.value!=='100')return false;
+      ui.midiTempo.value=115;ui.midiTempo.oninput();
+      ui.midiDefaults.click();
+      return zoneMix('boss:0').midiTempo===100&&zoneMix(0).midiTempo===85;
+    })()`),'Each MIDI mode can adjust and reset its mix independently');
     await checkTouch(devtools,base);
+    assert(await evaluate("zoneMix(0).midiTempo===85&&zoneMix('boss:0').midiTempo===100"),'The flight and boss mixes remain separate after reload');
     await eventually(()=>evaluate("customTracks.get(0)?.name==='custom-flight.mid'&&customTracks.get('boss:0')?.name==='custom-boss.mid'"),'both MIDI slots reload');
     assert(await evaluate(`(async()=>{
       ui.midiPreviewMode.value='boss';ui.midiPreviewMode.onchange();
