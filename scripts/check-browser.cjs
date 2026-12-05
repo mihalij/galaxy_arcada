@@ -324,7 +324,30 @@ async function main() {
       ui.backupApply.click();
       return !ui.backupDialog.open&&wallet.coins===321&&best===901&&JSON.parse(localStorage.getItem(walletKey)).coins===321;
     })()`),'Progress backups validate, require confirmation and write a verified replacement');
+    assert(await evaluate(`(async()=>{
+      await openMidiLibrary().then(db=>db.close());
+      for(const [mode,name] of [['flight','custom-flight.mid'],['boss','custom-boss.mid']]){
+        ui.midiPreviewMode.value=mode;
+        const data=Uint8Array.from(atob(originalMidi[0].data),char=>char.charCodeAt(0));
+        const transfer=new DataTransfer();
+        transfer.items.add(new File([data],name,{type:'audio/midi'}));
+        ui.midiUpload.files=transfer.files;
+        await ui.midiUpload.onchange();
+        if(!ui.midiTrack.textContent.includes(name))return false;
+      }
+      return true;
+    })()`),'Uploading a boss MIDI uses a separate slot from flight music');
     await checkTouch(devtools,base);
+    await eventually(()=>evaluate("customTracks.get(0)?.name==='custom-flight.mid'&&customTracks.get('boss:0')?.name==='custom-boss.mid'"),'both MIDI slots reload');
+    assert(await evaluate(`(async()=>{
+      ui.midiPreviewMode.value='boss';ui.midiPreviewMode.onchange();
+      await ui.midiRemove.onclick();
+      const db=await openMidiLibrary();
+      try{
+        const rows=await midiStorage(db,'getAll');
+        return !customTracks.has('boss:0')&&!rows.some(row=>row.index==='boss:0')&&rows.some(row=>row.index===0);
+      }finally{db.close();}
+    })()`),'Deleting boss music leaves the flight MIDI in storage');
     console.log('Browser smoke test passed: launch, fire, pause, hangar keyboard controls, offline play and mobile input.');
   }finally{
     devtools?.close();
