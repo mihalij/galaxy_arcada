@@ -1801,7 +1801,10 @@ function shuffle(items,avoidFirst){
     const j=Math.floor(Math.random()*(i+1));
     [next[i],next[j]]=[next[j],next[i]];
   }
-  if(next[0]===avoidFirst)[next[0],next[1]]=[next[1],next[0]];
+  if(next.length>1&&next[0]===avoidFirst){
+    const replacement=1+Math.floor(Math.random()*(next.length-1));
+    [next[0],next[replacement]]=[next[replacement],next[0]];
+  }
   return next;
 }
 function zoneIndex(){return zoneOrder[sector%zones.length];}
@@ -2728,7 +2731,7 @@ function reset(practice=null){
   activeBonus=null;bonusLeft=bonusTotal=0;rareTimer=rareCarrierDelay();
   distance=eventTime=0;event=null;queueEvent();eventBag=shuffle(flightEvents,lastEvent);
   if(practice===null){
-    zoneOrder=shuffle(zones.map((_,i)=>i),lastOpening);lastOpening=zoneOrder[0];
+    zoneOrder=shuffle(zones.map((_,i)=>i),lastOpening);
   }else zoneOrder=[practice];
   caches=[];lightning=null;bossHazards=[];transitionImage=null;transitionLeft=noticeLeft=0;ui.flightNotice.hidden=true;
   sector=0;zoneTime=0;boss=null;sectorBanner=3;noteStep=0;stopMusic();
@@ -2966,7 +2969,7 @@ function toggle(){if(mode==='play')setMode('paused');else if(mode==='paused')set
 ui.go.onclick=()=>{
   stopMusic();
   const starting=mode!=='paused';
-  if(starting)reset();
+  if(starting){reset();lastOpening=zoneIndex();}
   ui.go.blur();setMode('play');
   unlockSound();
   if(starting){sound('start');announce('Маршрут открыт · '+currentZone().name);}
