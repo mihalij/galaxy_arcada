@@ -733,10 +733,10 @@ html[data-platform=android] body #flightHud #bonusTime{font-size:12px}
  color:var(--ui-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 #flightHud .flight-ribbon #flightWeapon{color:var(--ui-secondary)}
-#flightHud .flight-ribbon #flightThreat{color:var(--ui-primary);font-variant-numeric:tabular-nums}
-#flightHud .flight-ribbon #threatTrack{
- position:absolute;display:block;left:0;right:0;bottom:0;height:2px;background:var(--ui-dim);gap:0
-}
+#flightHud .range-tile #threatReadout{display:grid;grid-column:2;gap:2px;white-space:nowrap;line-height:1.1}
+#flightHud .range-tile #flightThreat{color:var(--ui-primary);font-size:clamp(9px,1vw,12px);font-variant-numeric:tabular-nums}
+#flightHud .range-tile #threatTrack{display:block;height:2px;background:var(--ui-dim)}
+body[data-training=true] #flightHud .range-tile #threatReadout{display:none}
 #flightHud #threatFill{
  display:block;height:100%;width:0%;background:var(--ui-primary);box-shadow:0 0 5px var(--ui-primary);
 }
@@ -766,7 +766,6 @@ html[data-platform=android] body #flightHud .flight-ribbon section{padding:0 3px
 #flightHud .flight-ribbon section::before{background:linear-gradient(90deg,var(--signal),transparent 82%)}
 #flightHud .zone-channel{--signal:#76eaff}
 #flightHud .weapon-channel{--signal:#d3a2ff}
-#flightHud .threat-channel{--signal:#ffc77b}
 #flightHud .score-tile{--signal:#ffdf91}
 #flightHud .range-tile{--signal:#98d7ff}
 #flightHud .hud-difficulty{--signal:#fb879f}
@@ -797,7 +796,7 @@ html[data-platform=android] body #flightHud .flight-ribbon section{padding:0 3px
  background:linear-gradient(120deg,var(--ui-deep),var(--ui-dark)) padding-box,
  linear-gradient(105deg,var(--ui-focus),var(--ui-dim) 38%,var(--ui-dim) 68%,var(--ui-secondary)) border-box;
 }
-#flightHud .flight-ribbon .weapon-channel,#flightHud .flight-ribbon .threat-channel,#flightHud #roundLabel{display:none}
+#flightHud .flight-ribbon .weapon-channel,#flightHud #roundLabel{display:none}
 #flightHud .flight-ribbon{display:contents}
 #flightHud .flight-ribbon .zone-channel{
  display:flex;gap:.45em;min-width:0;margin-right:auto;padding:0;
@@ -877,7 +876,7 @@ body:not([data-mode=play]) #flightHud #effectStatus,#flightHud #effectStatus[hid
 #flightHud .hud-readouts{gap:clamp(7px,1.2vw,16px)}
 #flightHud .zone-channel,#flightHud .range-tile{--signal:var(--ui-focus)}
 #flightHud .weapon-channel,#flightHud .hud-difficulty,#flightHud .shards{--signal:var(--ui-secondary)}
-#flightHud .threat-channel,#flightHud .score-tile,#flightHud .credit-tile{--signal:var(--ui-primary)}
+#flightHud .score-tile,#flightHud .credit-tile{--signal:var(--ui-primary)}
 #flightHud .hud-telemetry .status-frame{
  --frame-base:var(--ui-card);--frame-edge:var(--ui-rim);--frame-glint:var(--ui-metal);
  background:linear-gradient(145deg,var(--frame-base),var(--ui-deep)) padding-box,
@@ -1262,11 +1261,10 @@ html body #shop > article.hangar-workspace{
   <div class="flight-ribbon">
     <section class="zone-channel"><span class="hud-glyph" aria-hidden="true" title="Локация">✧</span><span class="sr-only">Локация</span><b id="zoneLabel"></b></section>
     <section class="weapon-channel"><span class="hud-glyph" aria-hidden="true" title="Оружие">⊕</span><span class="sr-only">Оружие</span><b id="flightWeapon"></b></section>
-    <section class="threat-channel"><span class="hud-glyph" aria-hidden="true" title="До усиления врагов">⚡</span><span class="sr-only">До усиления врагов</span><b id="flightThreat">30 000 км</b><div id="threatTrack" aria-hidden="true"><i id="threatFill"></i></div></section>
   </div>
     <div class="hud-readouts">
       <div class="hud-stat score-tile"><span class="hud-glyph" aria-hidden="true" title="Счёт">★</span><span class="sr-only">Счёт</span><b id="score">0</b><span class="record-line"><span class="hud-glyph" aria-hidden="true" title="Рекорд">▲</span><span class="sr-only">Рекорд</span> <b id="record">0</b></span></div>
-      <div class="hud-stat range-tile"><span class="hud-glyph" aria-hidden="true" title="Расстояние">↗</span><span class="sr-only">Расстояние</span><div class="hud-distance"><b id="distance">0</b><span>км</span></div></div>
+      <div class="hud-stat range-tile"><span class="hud-glyph" aria-hidden="true" title="Расстояние">↗</span><span class="sr-only">Расстояние</span><div class="hud-distance"><b id="distance">0</b><span>км</span></div><span id="threatReadout" title="До усиления врагов"><span id="flightThreat"><span aria-hidden="true">⚡</span><span class="sr-only">До усиления врагов</span> <span id="threatRemaining">30 000 км</span></span><span id="threatTrack" aria-hidden="true"><i id="threatFill"></i></span></span></div>
     </div>
     <div class="hud-controls">
       <span class="hud-chip hud-difficulty"><span class="hud-glyph" aria-hidden="true" title="Сложность">≋</span><span class="sr-only">Сложность</span><b id="difficulty">1/12</b><span id="roundLabel" hidden></span></span>
@@ -1793,6 +1791,7 @@ let distance=0,event=null,eventTime=0,eventTriggered=false,eventStart=8,eventBag
 let caches=[],lightning=null,hazardTimer=0,zoneOrder=[],lastOpening=null,transitionImage=null,transitionLeft=0,noticeLeft=0;
 const transitionDuration=1.65;
 const flightKilometersPerSecond=420;
+const threatStepKm=30_000;
 const enemyDamageStepKm=200_000;
 const distanceArmor=km=>Math.floor(km/10000);
 function shuffle(items,avoidFirst){
@@ -2913,10 +2912,11 @@ function hud(){
   setText(ui.zoneLabel,zoneName);setText(ui.flightWeapon,weaponName);
   if(ui.zoneLabel.title!==zoneName)ui.zoneLabel.title=zoneName;
   if(ui.flightWeapon.title!==weaponName)ui.flightWeapon.title=weaponName;
-  const nextThreat=(distanceTier()+1)*30000;
-  setText(ui.flightThreat,numberFormat.format(Math.ceil(nextThreat-distance))+' км');
-  ui.threatFill.style.width=Math.floor((distance%30000)/300)+'%';
-  const threatHint='До усиления: '+ui.flightThreat.textContent+' · урон противника: '+enemyHitDamage();
+  const intoTier=distance%threatStepKm;
+  setText(ui.threatRemaining,numberFormat.format(Math.ceil(threatStepKm-intoTier))+' км');
+  const threatProgress=Math.floor(intoTier/threatStepKm*100)+'%';
+  if(ui.threatFill.style.width!==threatProgress)ui.threatFill.style.width=threatProgress;
+  const threatHint='До усиления: '+ui.threatRemaining.textContent+' · урон противника: '+enemyHitDamage();
   if(ui.difficulty.title!==threatHint)ui.difficulty.title=threatHint;
   setText(ui.difficulty,(difficultyRank()+1)+'/'+zones.length);
   ui.roundLabel.hidden=sector<zones.length&&!distanceTier();
@@ -3238,7 +3238,7 @@ function spawnEnemy(kind,difficulty){
   return {x,base:x,y:-40,r:kind.r,type:'enemy',kind,v:kind.v*difficulty.pace*1.22*distancePressure()**.56,hp,maxHp:hp,fire:.64,phase:rand(0,7),dodge:0,volley:0,meleePhase:'approach',meleeTimer:0};
 }
 let zoneWarnings=[],shownDistanceTier=0;
-function distanceTier(){return Math.floor(distance/30000);}
+function distanceTier(){return Math.floor(distance/threatStepKm);}
 function distancePressure(){const tier=distanceTier();return 1+.17*tier/(1+tier*.045);}
 const projectileEffects={
   poison:{name:'Яд',icon:'☣',color:'#80ee68',duration:5,detail:'Пузырь. Временно снимает деления щита. Через 5 секунд они восстанавливаются.'},
@@ -3991,7 +3991,7 @@ function finishBoss(){
 function update(dt){
   time+=dt;zoneTime+=dt;distance+=dt*flightKilometersPerSecond;sectorBanner=Math.max(0,sectorBanner-dt);playMusic();
   const tier=distanceTier();
-  if(trainingBoss===null&&tier>shownDistanceTier){shownDistanceTier=tier;announce('Дистанция '+numberFormat.format(tier*30000)+' км · Угроза '+(tier+1),4);enemyTimer=Math.min(enemyTimer,1.3);}
+  if(trainingBoss===null&&tier>shownDistanceTier){shownDistanceTier=tier;announce('Дистанция '+numberFormat.format(tier*threatStepKm)+' км · Угроза '+(tier+1),4);enemyTimer=Math.min(enemyTimer,1.3);}
   if(trainingBoss===null){tickEvent(dt);tickMedkit(dt);updateCaches(dt);}
   transitionLeft=Math.max(0,transitionLeft-dt);if(!transitionLeft)transitionImage=null;
   noticeLeft=Math.max(0,noticeLeft-dt);ui.flightNotice.hidden=!noticeLeft;
