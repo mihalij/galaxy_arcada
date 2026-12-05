@@ -356,7 +356,20 @@ async function main() {
     await eventually(()=>evaluate("customTracks.get(0)?.name==='custom-flight.mid'&&customTracks.get('boss:0')?.name==='custom-boss.mid'"),'both MIDI slots reload');
     assert(await evaluate(`(async()=>{
       ui.midiPreviewMode.value='boss';ui.midiPreviewMode.onchange();
+      const createUrl=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
+      let blob,filename;
+      try{
+        URL.createObjectURL=value=>{blob=value;return createUrl(value);};
+        HTMLAnchorElement.prototype.click=function(){filename=this.download;};
+        if(ui.midiExport.hidden)return false;
+        ui.midiExport.click();
+        if(filename!=='custom-boss.mid'||blob?.type!=='audio/midi')return false;
+        const exported=new Uint8Array(await blob.arrayBuffer());
+        const original=Uint8Array.from(atob(originalMidi[0].data),char=>char.charCodeAt(0));
+        if(exported.length!==original.length||!exported.every((byte,index)=>byte===original[index]))return false;
+      }finally{URL.createObjectURL=createUrl;HTMLAnchorElement.prototype.click=click;}
       await ui.midiRemove.onclick();
+      if(!ui.midiExport.hidden)return false;
       const db=await openMidiLibrary();
       try{
         const rows=await midiStorage(db,'getAll');
