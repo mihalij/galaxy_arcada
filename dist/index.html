@@ -1337,6 +1337,7 @@ html body #shop > article.hangar-workspace{
   <summary>Резервная копия прогресса</summary>
   <div class="midi-actions"><button id="backupExport" type="button">Скачать копию</button></div>
   <label for="backupUpload">Восстановить из файла <input id="backupUpload" type="file" accept=".json,application/json"></label>
+  <p id="backupPausedHint" hidden>В копию войдут награды и рекорды текущего вылета. Продолжить вылет из файла нельзя. Восстановление доступно после выхода из вылета.</p>
   <p id="backupStatus" role="status"></p>
 </details>
 <div id="touchSettings">
@@ -2598,7 +2599,8 @@ ui.flightHistory.ontoggle=()=>{if(ui.flightHistory.open)renderFlightHistory();};
 const backupVersion=1,maxBackupSize=64*1024;
 let pendingBackup=null;
 function createBackup(){
-  return {game:'asteroid-patrol',version:backupVersion,wallet,best,bestDistance,history:flightHistory};
+  const activeDistance=mode==='paused'&&trainingBoss===null?Math.floor(distance):0;
+  return {game:'asteroid-patrol',version:backupVersion,wallet,best,bestDistance:Math.max(bestDistance,activeDistance),history:flightHistory};
 }
 function parseBackup(text){
   const validNumber=value=>Number.isSafeInteger(value)&&value>=0;
@@ -2893,6 +2895,7 @@ function setMode(next){
   ui.trainingExit.hidden=next!=='paused'||trainingBoss===null;
   ui.trainingRetry.hidden=next!=='over'||trainingBoss===null;
   ui.backupUpload.disabled=next==='paused';
+  ui.backupPausedHint.hidden=next!=='paused';
   if(next!=='play')clearFlightInput();
   ui.eventNotice.hidden=!event||next!=='play';
   if(next!=='play'){stopMusic();saveRecord();}

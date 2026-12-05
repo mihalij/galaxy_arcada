@@ -186,6 +186,19 @@ async function main() {
         player.hp=previous.hp;player.poisonLoss=previous.poisonLoss;
       }
     })()`),'Rare medkits restore one available shield and do not duplicate or overfill');
+    assert(await evaluate(`(()=>{
+      const previousDistance=distance,previousTraining=trainingBoss;
+      const previousCoins=wallet.coins;
+      const record=bestDistance;
+      try{
+        distance=record+123.5;wallet.coins+=7;
+        const copy=parseBackup(JSON.stringify(createBackup()));
+        if(copy.bestDistance!==record+123||copy.wallet.coins!==previousCoins+7||
+          copy.history.length!==flightHistory.length||!ui.backupUpload.disabled||ui.backupPausedHint.hidden)return false;
+        trainingBoss=0;
+        return createBackup().bestDistance===record&&bestDistance===record;
+      }finally{distance=previousDistance;trainingBoss=previousTraining;wallet.coins=previousCoins;}
+    })()`),'A paused flight exports its latest distance and loot without recording practice as a flight');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
