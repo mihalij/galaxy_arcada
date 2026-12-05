@@ -436,6 +436,19 @@ async function main() {
           during.warm>80&&during.cold>80&&ctx.globalAlpha===1;
       }finally{ctx=previousCtx;w=previousWidth;h=previousHeight;}
     })()`),'Sector jumps combine departure and arrival colors and disappear at both endpoints');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,canvas=document.createElement('canvas'),floor=hudFloor();
+      canvas.width=180;canvas.height=Math.ceil(floor)+60;ctx=canvas.getContext('2d');
+      try{
+        const model={x:90,y:-85,r:42,color:'#ff8866'};
+        drawBossArrival(model);
+        const box=()=>ctx.getImageData(35,Math.ceil(floor)+4,110,24).data;
+        const visible=box().some((value,index)=>index%4===3&&value>50);
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        drawBossArrival({...model,y:floor+35});
+        return visible&&!box().some(value=>value!==0)&&ctx.getTransform().isIdentity;
+      }finally{ctx=previousCtx;}
+    })()`),'The boss arrival marker is visible below the HUD and vanishes after entry');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');

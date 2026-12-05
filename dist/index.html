@@ -5343,6 +5343,27 @@ function drawRockFragment(fragment){
   shape([[-size*.8,-size*.3],[-size*.12,-size*.85],[size,-size*.15],[-size*.1,size*.12]],facet);
   ctx.restore();
 }
+function drawBossArrival(model){
+  const upperEdge=hudFloor();
+  if(model.y>=upperEdge+35||upperEdge+40>=h)return;
+  const opacity=1-clamp((model.y-upperEdge)/35,0,1);
+  const x=model.x,y=upperEdge+7;
+  const radius=Math.min(model.r*1.25,w*.22);
+  const sweep=reducedMotion?.5:(1+Math.sin(clock*7))*.5;
+  ctx.save();ctx.translate(x,y);
+  ctx.strokeStyle=model.color;ctx.fillStyle=model.color;
+  ctx.lineWidth=1.6;ctx.globalAlpha=opacity*.75;
+  for(const side of [-1,1]){
+    ctx.beginPath();
+    ctx.moveTo(side*radius,14);ctx.lineTo(side*radius,0);ctx.lineTo(side*(radius-16),0);
+    ctx.stroke();
+  }
+  ctx.globalAlpha=opacity*.42;ctx.setLineDash([4,6]);
+  ctx.beginPath();ctx.moveTo(-radius+19,0);ctx.lineTo(radius-19,0);ctx.stroke();ctx.setLineDash([]);
+  ctx.globalAlpha=opacity*(.44+sweep*.42);
+  ctx.beginPath();ctx.moveTo(-7,6);ctx.lineTo(0,13);ctx.lineTo(7,6);ctx.stroke();
+  ctx.restore();
+}
 function drawShieldImpact(){
   const impact=player.shieldImpact;
   if(!impact)return;
@@ -5400,6 +5421,7 @@ function render(){
     }
   }
   if(boss){
+    drawBossArrival(boss);
     drawBoss();
   }
   const showShotTrails=!reducedMotion&&!economicalGraphics();
