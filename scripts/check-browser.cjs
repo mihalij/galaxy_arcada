@@ -95,7 +95,7 @@ async function checkTouch({send,evaluate},base){
 async function checkAndroidLayout({send,evaluate},url){
   await send('Emulation.setDeviceMetricsOverride',{width:320,height:640,deviceScaleFactor:1,mobile:true});
   await send('Page.navigate',{url});
-  await eventually(()=>evaluate("androidEdition&&document.body.dataset.touch==='true'"),'Android asset initialization');
+  await eventually(()=>evaluate("location.pathname==='/android/index.html'&&document.readyState==='complete'&&typeof androidEdition!=='undefined'&&androidEdition&&document.body.dataset.touch==='true'"),'Android asset initialization');
   for(const density of [100,65]){
     const layout=await evaluate(`(()=>{
       ui.hudDensity.value=${density};
