@@ -1568,6 +1568,7 @@ function sound(type){
     rock:[[95,39,.2,'triangle',0.254]],
     coin:[[620,850,.10,'sine',0.254],[910,1260,.17,'sine',0.195,.075]],
     bossWarning:[[330,270,.20,'triangle',0.17],[430,360,.32,'triangle',0.18,.24]],
+    medkitSignal:[[680,790,.14,'sine',0.11],[790,940,.18,'sine',0.09,.12]],
     heal:[[440,660,.19,'sine',0.21],[660,990,.26,'triangle',0.13,.11]],
     start:[[250,395,.18,'triangle',0.156],[390,590,.20,'sine',0.187,.12]],
     over:[[370,170,.34,'triangle',0.214],[195,70,.46,'sine',0.292,.20]]
@@ -1864,6 +1865,11 @@ function tickEvent(dt){
 function updateCaches(dt){
   for(const item of caches){
     item.y+=dt*(item.medkit?86:145);
+    if(item.medkit&&!item.signaled&&player.hp<player.maxHp&&item.y>=hudFloor()+15&&item.y<h-20){
+      item.signaled=true;
+      sound('medkitSignal');
+      rewards.push({x:item.x,y:item.y+31,text:'Аптечка',life:1.05,color:'#b5ffbd'});
+    }
     if(item.taken||!near(item,player,25+wallet.levels[cacheReceiver]*5))continue;
     if(item.medkit&&player.hp>=player.maxHp)continue;
     item.taken=true;sound(item.medkit?'heal':'coin');wave(item.x,item.y,item.repair?'#83ffe1':'#ffe995',42);
@@ -5117,8 +5123,17 @@ function drawBossThreats(){
   }
 }
 function drawMedkit(item){
+  if(!inView(item.x,item.y,65))return;
   const color='#8effa8',pulse=reducedMotion?0:(1+Math.sin(clock*6.5))*.5;
   ctx.save();ctx.translate(item.x,item.y);
+  if(!reducedMotion){
+    ctx.fillStyle=color;
+    for(let i=0;i<3;i++){
+      ctx.globalAlpha=.36-i*.10;
+      const offset=20+i*9+pulse*5;
+      ctx.fillRect(-2,-offset,4,4);
+    }
+  }
   ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.globalAlpha=.72-pulse*.43;
   ctx.beginPath();ctx.arc(0,0,15+pulse*10,0,Math.PI*2);ctx.stroke();
   ctx.globalAlpha=1;
@@ -5238,7 +5253,7 @@ function render(){
   for(const r of rewards){
     ctx.globalAlpha=Math.min(1,r.life*3);
     const x=r.rockCoin?r.x+7:r.x;
-    ctx.fillStyle=r.rockCoin?'#ffe397':canvasAccent;
+    ctx.fillStyle=r.color??(r.rockCoin?'#ffe397':canvasAccent);
     ctx.lineWidth=3;ctx.strokeStyle='#080b19';
     ctx.strokeText(r.text,x,r.y);ctx.fillText(r.text,x,r.y);
     if(r.rockCoin){
