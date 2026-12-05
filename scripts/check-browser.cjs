@@ -223,7 +223,11 @@ async function main() {
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
-    await evaluate("ui.go.click();distance=100;player.hp=1;player.hit=0;damage()");
+    await evaluate("ui.go.click();distance=100;ui.pause.click();ui.flightExit.click()");
+    assert(await evaluate("ui.flightExitDialog.open&&document.activeElement.value==='cancel'"),'Finishing a flight requires confirmation');
+    await evaluate("ui.flightExitDialog.querySelector('[value=cancel]').click()");
+    assert(await evaluate("mode==='paused'&&flightHistory.length===1"),'Cancel keeps the current flight');
+    await evaluate("ui.flightExit.click();ui.flightExitDialog.querySelector('[value=finish]').click()");
     await eventually(()=>evaluate("flightLogged&&flightHistory[0].distance===100"),'shorter flight recorded');
     assert(await evaluate("bestDistance===5000&&ui.summaryBestDistance.textContent===('Рекорд '+numberFormat.format(5000)+' км')"),
       'Shorter flight preserves the distance record');

@@ -1019,7 +1019,7 @@ html[data-platform=android] body #flightHud .boss-meter{height:clamp(8px,1.35vw,
 }
 </style>
 <style id="trainingStyle">
-#panel #trainingExit[hidden],#panel #trainingRetry[hidden],body[data-training=true] #panel .flight-toolbar{display:none}
+#panel #flightExit[hidden],#panel #trainingExit[hidden],#panel #trainingRetry[hidden],body[data-training=true] #panel .flight-toolbar{display:none}
 #collection .practice-boss{display:block;width:100%;margin-top:7px}
 </style>
 <style id="collectionStyle">
@@ -1194,12 +1194,12 @@ html body #shop > article.hangar-workspace{
 #backupUpload{min-width:0;width:100%;font:inherit}
 #backupStatus{overflow-wrap:anywhere}
 #backupStatus:empty{display:none}
-#backupDialog{max-width:min(440px,calc(100% - 24px));color:var(--ui-ink);background:var(--ui-deep);border:1px solid var(--ui-rim);border-radius:8px}
+#backupDialog,#flightExitDialog{max-width:min(440px,calc(100% - 24px));color:var(--ui-ink);background:var(--ui-deep);border:1px solid var(--ui-rim);border-radius:8px}
 #backupCompare{width:100%;border-collapse:collapse;margin:12px 0 16px;font-variant-numeric:tabular-nums}
 #backupCompare th,#backupCompare td{padding:.45em;border-bottom:1px solid var(--ui-rim)}
 #backupCompare th[scope="row"]{text-align:left}
 #backupCompare td{text-align:center}
-#backupDialog::backdrop{background:#050918c9}
+#backupDialog::backdrop,#flightExitDialog::backdrop{background:#050918c9}
 </style>
 <style id="menuScrollStyle">
 :is(#panel > article,#hangarCatalog,#hangarPreview,#collection .collection-results){
@@ -1314,7 +1314,7 @@ html body #shop > article.hangar-workspace{
 </div>
 <div id="panel"><article><div class="launch-hero"><div class="launch-copy"><small>КОСМИЧЕСКАЯ АРКАДА</small><h1 id="title">Астероидный патруль</h1><p id="description">Проведи истребитель через пояс астероидов. Уклоняйся от обломков и отбивай атаки вражеских кораблей.</p><dl id="flightSummary" hidden aria-label="Итоги вылета"><div><dt>Дистанция</dt><dd id="summaryDistance"></dd><small id="summaryBestDistance"></small></div><div><dt>Противники</dt><dd id="summaryEnemies"></dd></div><div><dt>Боссы</dt><dd id="summaryBosses"></dd></div><div><dt>Астероиды</dt><dd id="summaryRocks"></dd></div><div><dt>Кредиты</dt><dd id="summaryCoins"></dd></div><div><dt>Кристаллы</dt><dd id="summaryCrystals"></dd></div></dl></div>
 <div class="launch-bay"><canvas id="launchPreview" width="360" height="185" aria-hidden="true"></canvas>
-<div class="launch-equipment"><span>Оружие<b id="launchWeapon"></b></span><span>Скин<b id="launchSkin"></b></span></div></div></div><div class="menu-actions"><button id="go">Взлететь</button><button id="trainingRetry" type="button" hidden>Повторить бой</button><button id="trainingExit" type="button" hidden>Выйти из тренировки</button><button id="shopOpen">Ангар</button><button id="collectionOpen" type="button" aria-haspopup="dialog">Коллекция</button><button id="settingsOpen" aria-expanded="false" aria-controls="settingsPanel">Настройки</button></div>
+<div class="launch-equipment"><span>Оружие<b id="launchWeapon"></b></span><span>Скин<b id="launchSkin"></b></span></div></div></div><div class="menu-actions"><button id="go">Взлететь</button><button id="trainingRetry" type="button" hidden>Повторить бой</button><button id="flightExit" type="button" aria-haspopup="dialog" hidden>Завершить вылет</button><button id="trainingExit" type="button" hidden>Выйти из тренировки</button><button id="shopOpen">Ангар</button><button id="collectionOpen" type="button" aria-haspopup="dialog">Коллекция</button><button id="settingsOpen" aria-expanded="false" aria-controls="settingsPanel">Настройки</button></div>
 <div class="theme-dock"><label class="theme-control" for="themeSelect">Цвет интерфейса</label><select id="themeSelect"><option value="violet">Фиолетовый</option><option value="cyan">Голубой</option><option value="amber">Янтарный</option><option value="jade">Нефритовый</option><option value="rose">Розовый</option><option value="mono">Графитовый</option><option value="coral">Коралловый</option><option value="arctic">Арктический</option><option value="forge">Ржавая сталь</option><option value="nova">Неоновая туманность</option><option value="solar">Солнечный ветер</option></select><div id="themeSwatches" role="group" aria-label="Образцы цветов интерфейса"></div></div>
 <details id="flightHistory"><summary>Журнал вылетов</summary><p id="historyBestDistance" hidden></p><p id="flightHistoryEmpty">Завершённых вылетов пока нет.</p><ol id="flightHistoryList"></ol></details>
 <div class="flight-toolbar"><p id="prestigeStatus"></p><button id="prestigeOpen" disabled>Сброс прогресса</button></div><div id="settingsPanel" hidden><label class="theme-control"><input type="checkbox" id="spaceMotion" checked> Движение фона</label><button id="soundTest" type="button">Проверить звук</button>
@@ -1383,6 +1383,14 @@ html body #shop > article.hangar-workspace{
     <label for="collectionZone">Локация <select id="collectionZone"><option value="all">Все локации</option></select></label>
   </div>
   <div class="collection-results"><p id="collectionCount" role="status"></p><div id="collectionCards"></div></div>
+</dialog>
+<dialog id="flightExitDialog" aria-labelledby="flightExitTitle">
+  <h2 id="flightExitTitle">Завершить вылет?</h2>
+  <p>Очки, награды и дистанция сохранятся в итогах вылета.</p>
+  <form method="dialog" class="menu-actions">
+    <button value="cancel" autofocus>Отмена</button>
+    <button value="finish">Завершить вылет</button>
+  </form>
 </dialog>
 <dialog id="backupDialog" aria-labelledby="backupTitle" aria-describedby="backupDetails">
   <h2 id="backupTitle">Восстановить прогресс?</h2>
@@ -2917,6 +2925,7 @@ function setMode(next){
   if(layoutEditing)setTouchLayout(false);
   mode=next;document.body.dataset.mode=next;
   ui.flightSummary.hidden=next!=='over'||trainingBoss!==null;
+  ui.flightExit.hidden=next!=='paused'||trainingBoss!==null;
   ui.trainingExit.hidden=next!=='paused'||trainingBoss===null;
   ui.trainingRetry.hidden=next!=='over'||trainingBoss===null;
   ui.backupUpload.disabled=next==='paused';
@@ -2961,6 +2970,17 @@ ui.go.onclick=()=>{
 };
 ui.pause.onclick=()=>{ui.pause.blur();toggle();};
 ui.trainingRetry.onclick=()=>{if(mode==='over'&&trainingBoss!==null)startBossTraining(trainingBoss);};
+ui.flightExit.onclick=()=>{
+  if(mode!=='paused'||trainingBoss!==null)return;
+  ui.flightExitDialog.returnValue='';
+  ui.flightExitDialog.showModal();
+};
+ui.flightExitDialog.addEventListener('close',()=>{
+  if(ui.flightExitDialog.returnValue!=='finish'||mode!=='paused'||trainingBoss!==null)return;
+  setMode('over');
+  saveWallet();
+  ui.go.focus();
+});
 ui.trainingExit.onclick=()=>{
   reset();setMode('menu');
   setText(ui.title,'Астероидный патруль');
@@ -2975,7 +2995,7 @@ function startBossTraining(index){
 }
 const controls=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD','Space','Escape'];
 addEventListener('keydown',e=>{
-  if(ui.prestigeDialog.open||ui.collection.open||ui.backupDialog.open)return;
+  if(ui.prestigeDialog.open||ui.collection.open||ui.backupDialog.open||ui.flightExitDialog.open)return;
   if(!ui.shop.hidden){
     if(e.code==='Escape'){e.preventDefault();ui.shopClose.click();}
     return;
