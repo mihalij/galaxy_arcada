@@ -386,6 +386,25 @@ async function main() {
         return shades.size>=2&&ctx.getTransform().isIdentity;
       }finally{ctx=previousCtx;sparks=previousSparks;}
     })()`),'Rock fragments use the parent asteroid palette and keep a bounded effects count');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,previousTrail=engineTrail,previousTimer=exhaustTimer,previousBank=bank;
+      const previousX=player.x,previousY=player.y;
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=120;ctx=canvas.getContext('2d');
+      try{
+        engineTrail=[];exhaustTimer=0;bank=0;player.x=25;player.y=35;
+        updateEngineTrail(.04);
+        player.x=55;updateEngineTrail(.04);
+        player.x=80;updateEngineTrail(.04);
+        drawEngineTrail();
+        const alpha=ctx.getImageData(40,61,1,1).data[3];
+        for(let i=0;i<75;i++)updateEngineTrail(.016);
+        return alpha>0&&engineTrail.length<=9&&ctx.globalAlpha===1;
+      }finally{
+        ctx=previousCtx;engineTrail=previousTrail;exhaustTimer=previousTimer;bank=previousBank;
+        player.x=previousX;player.y=previousY;
+      }
+    })()`),'The engine trail follows previous ship positions and fades within a bounded history');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');

@@ -1535,7 +1535,7 @@ ui.touchFire.onpointerup=ui.touchFire.onpointercancel=ui.touchFire.onlostpointer
 const rand = (a,b) => a + Math.random()*(b-a);
 const clamp = (x,a,b) => Math.min(Math.max(x,a),b);
 const near = (a,b,r) => Math.hypot(a.x-b.x,a.y-b.y)<r;
-let rewards=[], rings=[], exhaustTimer=0, pilot, bank=0, shake=0;
+let rewards=[],rings=[],engineTrail=[],exhaustTimer=0,pilot,bank=0,shake=0;
 let audio, audioBus, effectsBus, muted=false, checkId=0;
 const clipUrls=new Map(), playing=new Set();
 try { muted=localStorage.getItem('asteroid-patrol-mute')==='1'; } catch {}
@@ -2852,7 +2852,7 @@ function reset(practice=null){
   caches=[];lightning=null;bossHazards=[];transitionImage=null;transitionLeft=noticeLeft=0;ui.flightNotice.hidden=true;
   sector=0;zoneTime=0;boss=null;sectorBanner=3;noteStep=0;stopMusic();
   objects=[];shots=[];bolts=[];enemyMines=[];zoneWarnings=[];sparks=[];rewards=[];flashes=[];muzzle=0;
-  time=points=0;bank=shake=exhaustTimer=0;rings=[];
+  time=points=0;bank=shake=exhaustTimer=0;rings=[];engineTrail=[];
   pilot={vx:0,vy:0,fire:0,side:.5,kills:0,shots:0,hits:0,pressure:.19,recovery:0};rockTimer=.4;enemyTimer=6;aim=null;
   hud();
 }
@@ -4245,12 +4245,7 @@ function update(dt){
   muzzle=Math.max(0,muzzle-dt);
   for(const light of flashes)light.life-=dt;
   flashes=flashes.filter(light=>light.life>0);
-  exhaustTimer-=dt;
-  if(exhaustTimer<=0&&!reducedMotion&&!economicalGraphics()){
-    const color=skins[wallet.skin].color;
-    for(const side of [-1,1])sparks.push({x:player.x+side*5,y:player.y+19,vx:side*rand(5,25),vy:rand(65,118),life:.20,size:2,color});
-    exhaustTimer=.055;
-  }
+  updateEngineTrail(dt);
   for(const s of sparks){
     s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;
     if(s.facet)s.angle+=s.spin*dt;
@@ -5298,6 +5293,32 @@ function drawPlayerShot(shot,showTrail){
   }
   ctx.restore();
 }
+function updateEngineTrail(dt){
+  if(reducedMotion||economicalGraphics()){engineTrail.length=0;return;}
+  for(const point of engineTrail){point.life-=dt;point.y+=94*dt;}
+  while(engineTrail.length&&engineTrail[0].life<=0)engineTrail.shift();
+  exhaustTimer-=dt;
+  if(exhaustTimer>0)return;
+  exhaustTimer=.038;
+  engineTrail.push({x:player.x-Math.sin(bank)*21,y:player.y+Math.cos(bank)*21,life:.32});
+}
+function drawEngineTrail(){
+  if(!engineTrail.length||reducedMotion||economicalGraphics())return;
+  const color=skins[wallet.skin].color;
+  ctx.save();
+  ctx.lineCap='round';
+  let x=player.x-Math.sin(bank)*21,y=player.y+Math.cos(bank)*21;
+  for(let i=engineTrail.length-1;i>=0;i--){
+    const point=engineTrail[i],strength=point.life/.32;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(point.x,point.y);
+    ctx.strokeStyle=color;ctx.lineWidth=2+strength*9;
+    ctx.globalAlpha=strength*.37;ctx.stroke();
+    ctx.strokeStyle='#e7fcff';ctx.lineWidth=1+strength*2;
+    ctx.globalAlpha=strength*.65;ctx.stroke();
+    x=point.x;y=point.y;
+  }
+  ctx.restore();
+}
 function drawRockFragment(fragment){
   const {x,y,size,angle,color,facet}=fragment;
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);
@@ -5327,6 +5348,7 @@ function render(){
     ctx.fillStyle=mine.color;ctx.fillRect(mine.x-4,mine.y-4,8,8);
   }
   drawFlares();
+  if(mode==='play'||mode==='paused')drawEngineTrail();
   for(const o of objects){
     if(!inView(o.x,o.y,(o.r??20)+25))continue;
     if(o.type==='rock'){
