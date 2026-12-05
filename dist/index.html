@@ -3272,7 +3272,7 @@ function updateSpecialist(o,dt){
     if(ray.wait>.24){ray.targetX=player.x;ray.targetY=player.y;}
     ray.angle=bossTargetAngle(ray.x,ray.y,ray.targetX,ray.targetY);
     if(ray.wait>0)return;
-    if(onBossRay(ray,player,16))damage(enemyHitDamage());
+    if(onBossRay(ray,player,16))damage(enemyHitDamage(),undefined,false,ray);
     if(!ray.fired){ray.fired=true;sound('enemy');wave(ray.x,ray.y,kind.color,52);}
     if(ray.wait<-.26)o.attackRay=null;
     return;
@@ -3539,7 +3539,7 @@ function updateZoneWarnings(dt){
     if(shot.wait>0)continue;
     if(shot.type==='ray'){
       if(!shot.activeSound){sound('enemy');shot.activeSound=true;}
-      if(onBossRay(shot,player,13))damage(enemyHitDamage());
+      if(onBossRay(shot,player,13))damage(enemyHitDamage(),undefined,false,shot);
       shot.active-=dt;
       if(shot.active<=0)shot.done=true;
       continue;
@@ -3729,8 +3729,11 @@ function tickPlayerEffects(dt){
     if(kind==='fire')damage(1,undefined,true);
   }
 }
-function damage(amount=1,effect,sustained=false){
+function damage(amount=1,effect,sustained=false,source){
   if(player.hp<=0||(!sustained&&player.hit>0)||activeBonus?.id==='guard')return;
+  const impactColor=projectileEffects[effect??(sustained?'fire':'')]?.color??'#78efe7';
+  const dx=(source?.x??player.x)-player.x,dy=(source?.y??player.y)-player.y;
+  player.shieldImpact={angle:Math.hypot(dx,dy)>1?Math.atan2(dy,dx):null,color:impactColor,life:.36};
   const screenLevel=wallet.levels[8];
   if(screenLevel&&time>=player.screenReady){
     player.screenReady=time+[0,42,37,32,27,22,19,16,13,12,11,10,9][screenLevel];player.hit=.42;
@@ -3754,8 +3757,7 @@ function damage(amount=1,effect,sustained=false){
   if(!sustained)player.hit=1.25;
   if(effect&&player.hp>0)player.effects[effect]=projectileEffects[effect].duration;
   player.repair=0;pilot.recovery=1;shake=.28;
-  const color=projectileEffects[effect??(sustained?'fire':'')]?.color??'#78efe7';
-  sound(player.hp?'hit':'over');wave(player.x,player.y,color,72);flare(player.x,player.y,color,86,.28);
+  sound(player.hp?'hit':'over');wave(player.x,player.y,impactColor,72);flare(player.x,player.y,impactColor,86,.28);
   burst(player.x,player.y,'#78efe7',22);
   if(!player.hp){
     updatePlayerStatus();
@@ -3992,14 +3994,14 @@ function updateBossHazards(dt){
     }
     if(hazard.type==='beam'){
       hazard.active-=dt;
-      if(onBossRay(hazard,player,hazard.r+9))damage();
+      if(onBossRay(hazard,player,hazard.r+9))damage(1,undefined,false,hazard);
       hazard.angle+=hazard.direction*dt*.30;
       if(hazard.active<=0)hazard.done=true;
       continue;
     }
     const {x,y,r,type}=hazard;
     if(type==='mine'||type==='strike'||type==='gravity'){
-      if(near(hazard,player,r+9))damage();
+      if(near(hazard,player,r+9))damage(1,undefined,false,hazard);
       wave(x,y,hazard.color,r+18);burst(x,y,hazard.color,13);
       if(type==='gravity')bossSpread(x,y,0,222,Array.from({length:10},(_,i)=>i*Math.PI/5));
       if(type==='mine')bossSpread(x,y,Math.PI/2,182,[-2.4,-1.2,0,1.2,2.4]);
@@ -4217,7 +4219,7 @@ function update(dt){
       impact(s,o);burst(s.x,s.y,o.type==='enemy'?'#ff785f':'#a9bcdc',5);
     }
     if(o.hp>0&&!o.kind?.melee&&near(o,player,o.r*.82+10)){
-      o.hp=0;o.crashed=true;burst(o.x,o.y,'#f8a879');damage(o.type==='enemy'?enemyHitDamage():1);
+      o.hp=0;o.crashed=true;burst(o.x,o.y,'#f8a879');damage(o.type==='enemy'?enemyHitDamage():1,undefined,false,o);
     }
   }
   if(boss){
@@ -4240,9 +4242,13 @@ function update(dt){
     const step=field&&near(b,player,60+field*9)?dt*(1-field*.055):dt;
     b.x+=b.vx*step;b.y+=b.vy*step;
     updateBossBolt(b,dt);
-    if(!b.dead&&near(b,player,9+(b.r??5))){b.dead=true;if(b.ice)player.chill=.85;damage(b.fromBoss?1:enemyHitDamage(),b.effect);}
+    if(!b.dead&&near(b,player,9+(b.r??5))){b.dead=true;if(b.ice)player.chill=.85;damage(b.fromBoss?1:enemyHitDamage(),b.effect,false,{x:b.x-b.vx*.04,y:b.y-b.vy*.04});}
   }
   muzzle=Math.max(0,muzzle-dt);
+  if(player.shieldImpact){
+    player.shieldImpact.life-=dt;
+    if(player.shieldImpact.life<=0)player.shieldImpact=null;
+  }
   for(const light of flashes)light.life-=dt;
   flashes=flashes.filter(light=>light.life>0);
   updateEngineTrail(dt);
@@ -5326,6 +5332,19 @@ function drawRockFragment(fragment){
   shape([[-size*.8,-size*.3],[-size*.12,-size*.85],[size,-size*.15],[-size*.1,size*.12]],facet);
   ctx.restore();
 }
+function drawShieldImpact(){
+  const impact=player.shieldImpact;
+  if(!impact)return;
+  const strength=clamp(impact.life/.36,0,1);
+  const spread=impact.angle===null?Math.PI:.8;
+  const angle=impact.angle??0;
+  ctx.save();
+  ctx.beginPath();ctx.arc(player.x,player.y,29+(reducedMotion?0:(1-strength)*7),angle-spread,angle+spread);
+  ctx.strokeStyle=impact.color;ctx.lineWidth=7;
+  ctx.globalAlpha=strength*.26;ctx.stroke();
+  ctx.lineWidth=2.5;ctx.globalAlpha=strength;ctx.stroke();
+  ctx.restore();
+}
 function render(){
   const zone=currentZone();
   drawBackground();
@@ -5410,10 +5429,11 @@ function render(){
     ctx.globalAlpha=r.life/.45*.7;ctx.strokeStyle=r.color;ctx.lineWidth=2;ctx.beginPath();
     ctx.arc(r.x,r.y,r.radius*(1-r.life/.45)+3,0,Math.PI*2);ctx.stroke();
   }
-  ctx.globalAlpha=player.hit>0&&!reducedMotion&&Math.floor(player.hit*14)%2?.35:1;
+  ctx.globalAlpha=1;
   if(player.hp){
     ship(player.x,player.y);
-    if(player.hit>0||activeBonus?.id==='guard'){ctx.strokeStyle=activeBonus?.id==='guard'?'#dcaaff':'#78efe7';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(player.x,player.y,29,0,Math.PI*2);ctx.stroke();}
+    if(player.hit>0||activeBonus?.id==='guard'){ctx.strokeStyle=activeBonus?.id==='guard'?'#dcaaff':'#78efe7';ctx.globalAlpha=.6;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(player.x,player.y,29,0,Math.PI*2);ctx.stroke();}
+    ctx.globalAlpha=1;drawShieldImpact();
   }
   ctx.globalAlpha=1;ctx.restore();
   if(sectorBanner>0){

@@ -405,6 +405,17 @@ async function main() {
         player.x=previousX;player.y=previousY;
       }
     })()`),'The engine trail follows previous ship positions and fades within a bounded history');
+    assert(await evaluate(`(()=>{
+      const previousCtx=ctx,previous={...player};
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=96;ctx=canvas.getContext('2d');
+      try{
+        player.x=48;player.y=48;player.shieldImpact={angle:0,color:'#80ee68',life:.36};
+        drawShieldImpact();
+        const alpha=(x,y)=>ctx.getImageData(x,y,1,1).data[3];
+        return alpha(77,48)>200&&alpha(19,48)===0&&ctx.globalAlpha===1;
+      }finally{ctx=previousCtx;Object.assign(player,previous);delete player.shieldImpact;}
+    })()`),'Shield impact lights the side facing the attack without affecting other canvas layers');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
