@@ -2869,6 +2869,7 @@ function hudFloor(){
   return ((ui.flightHud.getBoundingClientRect().height||82)+21)/viewScale;
 }
 const bonusCarrier={name:'Контрабандист',color:'#e5a5ff',body:'#684580',hp:5,v:95,r:22,reward:13,move:'orbit',fire:'twin'};
+const boostColors={rapid:'#6ff1ff',power:'#ffce77',guard:'#dcaaff'};
 const pilotBonuses=[
   {id:'rapid',name:'Скорострельность',duration:10},
   {id:'power',name:'Усиленный урон',duration:10},
@@ -2879,7 +2880,7 @@ const rareCarrierDelay=()=>rand(82,138);
 function activateBonus(){
   activeBonus=pilotBonuses[Math.floor(Math.random()*pilotBonuses.length)];
   bonusTotal=activeBonus.duration+wallet.levels[7]*2;bonusLeft=bonusTotal;
-  wave(player.x,player.y,'#e1a3ff',82);
+  wave(player.x,player.y,boostColors[activeBonus.id],82);
 }
 function tickBonuses(dt){
   rareTimer-=dt;
@@ -4076,7 +4077,7 @@ function shoot(){
   for(const lane of lanes){
     shots.push({x:player.x+(weapon.fan||weapon.pattern?lane*5:lane),y:player.y-22,
       vx:weapon.fan?lane*115:weapon.pattern?lane*(weapon.spread??85):0,tracking:weapon.tracking||0,curve:weapon.curve?(lane<0?-1:1)*weapon.curve:0,
-      speed:weapon.speed*(1+wallet.levels[11]*.05),radius:weapon.radius??0,stun:weapon.stun??0,cluster:Boolean(weapon.cluster),bounce:weapon.bounce??0,helix:weapon.helix&&(!weapon.centerStraight||lane!==0)?Math.sign(lane||1)*weapon.helix:0,color:overcharged?'#ffec9f':weapon.color,damage:weapon.power+wallet.levels[1]+(activeBonus?.id==='power'?2:0)+(overcharged?2+Math.max(0,wallet.levels[6]-5):0),blast:weapon.blast?weapon.blast+wallet.levels[9]*9:0,
+      speed:weapon.speed*(1+wallet.levels[11]*.05),radius:weapon.radius??0,stun:weapon.stun??0,cluster:Boolean(weapon.cluster),bounce:weapon.bounce??0,helix:weapon.helix&&(!weapon.centerStraight||lane!==0)?Math.sign(lane||1)*weapon.helix:0,color:overcharged?'#ffec9f':activeBonus?.id==='power'?boostColors.power:weapon.color,damage:weapon.power+wallet.levels[1]+(activeBonus?.id==='power'?2:0)+(overcharged?2+Math.max(0,wallet.levels[6]-5):0),blast:weapon.blast?weapon.blast+wallet.levels[9]*9:0,
       pierce:weapon.pierce||1,targets:new Set()});
   }
   if(!reducedMotion)muzzle=.095;
@@ -5476,6 +5477,39 @@ function drawShieldRecharge(){
   }
   ctx.restore();
 }
+function drawPlayerBoost(){
+  if(!activeBonus)return;
+  const {id}=activeBonus;
+  const pulse=reducedMotion?.6:.6+.2*Math.sin(clock*10);
+  ctx.save();ctx.translate(player.x,player.y);
+  ctx.strokeStyle=boostColors[id];ctx.lineWidth=2;ctx.globalAlpha=pulse;
+  if(id==='guard'){
+    ctx.beginPath();
+    for(let i=0;i<6;i++){
+      const angle=Math.PI*i/3-Math.PI/2;
+      const x=Math.cos(angle)*32,y=Math.sin(angle)*32;
+      if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+    }
+    ctx.closePath();ctx.stroke();
+    ctx.globalAlpha*=.3;ctx.fillStyle=boostColors[id];ctx.fill();
+  }else if(id==='rapid'){
+    ctx.beginPath();
+    for(const side of [-1,1]){
+      for(const y of [2,11]){
+        ctx.moveTo(side*29,y+6);ctx.lineTo(side*24,y);ctx.lineTo(side*20,y+6);
+      }
+    }
+    ctx.stroke();
+  }else if(id==='power'){
+    ctx.beginPath();
+    for(const side of [-1,1]){
+      ctx.moveTo(side*13,-20);ctx.lineTo(side*21,-25);ctx.lineTo(side*21,-14);
+    }
+    ctx.stroke();
+    shape([[0,-34],[4,-29],[0,-24],[-4,-29]],boostColors.power);
+  }
+  ctx.restore();
+}
 function drawPlayerEffects(){
   const {poison,fire,electric}=player.effects;
   if(!poison&&!fire&&!electric)return;
@@ -5603,8 +5637,8 @@ function render(){
   ctx.globalAlpha=1;
   if(player.hp){
     ship(player.x,player.y);
-    if(player.hit>0||activeBonus?.id==='guard'){ctx.strokeStyle=activeBonus?.id==='guard'?'#dcaaff':'#78efe7';ctx.globalAlpha=.6;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(player.x,player.y,29,0,Math.PI*2);ctx.stroke();}
-    ctx.globalAlpha=1;drawPlayerEffects();drawShieldRecharge();drawShieldImpact();
+    if(player.hit>0){ctx.strokeStyle='#78efe7';ctx.globalAlpha=.6;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(player.x,player.y,29,0,Math.PI*2);ctx.stroke();}
+    ctx.globalAlpha=1;drawPlayerBoost();drawPlayerEffects();drawShieldRecharge();drawShieldImpact();
   }
   ctx.globalAlpha=1;ctx.restore();
   if(sectorBanner>0){
