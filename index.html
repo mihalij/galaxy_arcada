@@ -1190,6 +1190,7 @@ html body #shop > article.hangar-workspace{
 #flightHistoryList{display:grid;gap:4px;padding:0;list-style:none;margin:6px 0 0}
 #flightHistoryList:empty{display:none}
 #flightHistoryList li{border-top:1px solid var(--ui-dim);padding:4px 0;color:var(--ui-muted);font-size:12px;line-height:1.35}
+#panel #flightHistoryList button{display:block;margin-top:5px;padding:4px 8px;min-height:28px;font-size:12px}
 #flightHistoryList strong{display:block;color:var(--ui-ink);font-variant-numeric:tabular-nums}
 #flightHistoryEmpty,#historyBestDistance{font-size:12px;margin:6px 0 0}
 </style>
@@ -2657,6 +2658,20 @@ function renderFlightHistory(){
     row.append(heading,format('distance')+' км'+location+' · Противники '+format('enemies')+
       ' · Боссы '+format('bosses')+' · Астероиды '+format('rocks')+
       ' · '+format('coins')+' 🪙 · '+format('crystals')+' 💎');
+    const index=zones.findIndex(zone=>zone.name===entry.location);
+    if(index>=0){
+      const enemies=document.createElement('button');
+      enemies.type='button';enemies.textContent='Противники локации';
+      enemies.setAttribute('aria-haspopup','dialog');
+      enemies.setAttribute('aria-label','Противники локации · '+zones[index].name);
+      enemies.onclick=()=>{
+        collectionTab='enemy';
+        ui.collectionZone.value=String(index);
+        ui.collectionEffect.value='all';
+        openCollection(enemies);
+      };
+      row.append(enemies);
+    }
     return row;
   }));
   ui.flightHistoryEmpty.hidden=flightHistory.length>0;
@@ -4753,9 +4768,14 @@ for(const [index,zone] of zones.entries()){
   const option=document.createElement('option');option.value=String(index);option.textContent=zone.name;
   ui.collectionZone.append(option);
 }
-ui.collectionOpen.onclick=()=>{measureHud();renderCollection();ui.collection.showModal();};
+let collectionTrigger=ui.collectionOpen;
+function openCollection(trigger){
+  collectionTrigger=trigger;
+  measureHud();renderCollection();ui.collection.showModal();
+}
+ui.collectionOpen.onclick=()=>openCollection(ui.collectionOpen);
 ui.collectionClose.onclick=()=>ui.collection.close();
-ui.collection.addEventListener('close',()=>{if(mode!=='play')ui.collectionOpen.focus();});
+ui.collection.addEventListener('close',()=>{if(mode!=='play')(collectionTrigger.isConnected?collectionTrigger:ui.collectionOpen).focus();});
 ui.collectionBosses.onclick=()=>{if(collectionTab!=='boss'){collectionTab='boss';renderCollection();}};
 ui.collectionEnemies.onclick=()=>{if(collectionTab!=='enemy'){collectionTab='enemy';renderCollection();}};
 for(const [id,effect] of Object.entries(projectileEffects)){
