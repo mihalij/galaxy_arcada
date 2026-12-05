@@ -113,6 +113,14 @@ async function checkAndroidLayout({send,evaluate},url){
   await send('Page.bringToFront');
   await eventually(()=>evaluate("!document.hidden&&document.hasFocus()"),'Android page focus');
   assert(await evaluate(`(()=>{
+    ui.shopOpen.click();ui.tabSkins.click();
+    const card=ui.skins.firstElementChild,thumbnail=card.querySelector('.skin-thumbnail');
+    const cardBounds=card.getBoundingClientRect(),image=thumbnail.getBoundingClientRect();
+    const fits=image.width>0&&image.height>0&&image.left>=cardBounds.left&&image.right<=cardBounds.right;
+    ui.shopClose.click();
+    return fits;
+  })()`),'Skin thumbnails fit the catalog on a 320px Android viewport');
+  assert(await evaluate(`(()=>{
     ui.touchMode.value='auto';ui.touchMode.onchange();ui.go.click();
     update(1/60);
     return mode==='play'&&pilot.shots>0&&getComputedStyle(ui.touchFire).display==='none';
@@ -217,8 +225,11 @@ async function main() {
       if(index<0||skins.length!==skinStyles.length||skins.length!==skinHulls.length)return false;
       ui.shopOpen.click();ui.tabSkins.click();
       const card=ui.skins.children[index];
-      const preview=card.querySelector('button');
-      if(!card.textContent.includes('золотые решётки')||!preview)return false;
+      const preview=card.querySelector('button'),thumbnail=card.querySelector('.skin-thumbnail');
+      if(!card.textContent.includes('золотые решётки')||!preview||!thumbnail)return false;
+      const thumbnailPixels=thumbnail.getContext('2d').getImageData(0,0,thumbnail.width,thumbnail.height).data;
+      if(!thumbnailPixels.some((value,offset)=>offset%4===3&&value>200))return false;
+      if(ui.skins.querySelectorAll('.skin-thumbnail').length!==skins.length)return false;
       previewShip(wallet.weapon,index);
       const canvas=ui.shipPreview;
       const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
