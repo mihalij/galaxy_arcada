@@ -1009,6 +1009,7 @@ html[data-platform=android] body #flightHud .boss-meter{height:clamp(8px,1.35vw,
 </style>
 <style id="bossAttackStyle">
 #flightHud #bossAttack[hidden]{display:none}
+#flightHud #bossAttack[data-ready=true]{color:#ffd185;font-weight:850}
 #flightHud #bossHud[data-phase=fight] .boss-info{
  grid-template-columns:max-content minmax(0,1fr) minmax(0,1.12fr) max-content;
 }
@@ -3005,9 +3006,13 @@ function updateBossHud(){
   }
   const bossName=(phase==='warning'?'⚠ ':'')+currentZone().boss;
   setText(ui.bossName,bossName);
-  const attack=boss?(boss.attackName??bossWeapons[boss.weapon].name):'';
   ui.bossAttack.hidden=!boss;
-  if(boss)setText(ui.bossAttack,(boss.attackName?'Атака · ':'Готовит · ')+attack);
+  const ready=Boolean(boss&&boss.y>=75&&boss.fire<=.5);
+  const preparing=boss&&(!boss.attackName||ready);
+  const attack=boss?(preparing?nextBossAttack(boss).name:boss.attackName):'';
+  const alert=String(ready);
+  if(ui.bossAttack.dataset.ready!==alert)ui.bossAttack.dataset.ready=alert;
+  if(boss)setText(ui.bossAttack,(ready?'⚠ ':preparing?'Готовит · ':'Атака · ')+attack);
   const title=attack||'До появления босса';
   if(ui.bossName.title!==title)ui.bossName.title=title;
   const seconds=Math.ceil(remaining);
@@ -3859,6 +3864,9 @@ function fireBossCounterattack(attack,x,y,tx,ty,aim,ceiling,floor,volley){
       break;
   }
 }
+function nextBossAttack(model){
+  return (model.volley%2===1?bossCounterattacks:bossWeapons)[model.weapon];
+}
 function fireBossWeapon(){
   const {x,y,volley,weapon}=boss;
   const lead=clamp(Math.hypot(player.x-x,player.y-y)/520,.13,.61)*(.72+pilot.pressure*.4);
@@ -3866,7 +3874,7 @@ function fireBossWeapon(){
   const aim=Math.atan2(ty-y,tx-x);
   const ceiling=Math.min(h*.4,hudFloor()+90),floor=Math.max(ceiling,h-72);
   const alternate=volley%2===1,counter=bossCounterattacks[weapon];
-  boss.attackName=alternate?counter.name:bossWeapons[weapon].name;
+  boss.attackName=nextBossAttack(boss).name;
   if(alternate)fireBossCounterattack(counter,x,y,tx,ty,aim,ceiling,floor,volley);
   else if(weapon===0){
     for(const angle of [aim-.24,aim+.24])bossBolt(x,y+20,angle,208,{split:.65,r:8});
