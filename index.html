@@ -1333,7 +1333,7 @@ html body #shop > article.hangar-workspace{
   <label>Срез высоких <input id="midiLowpass" type="range" min="1600" max="20000" value="20000" step="100"><output id="midiLowpassValue"></output></label>
   <label>Темп MIDI <input id="midiTempo" type="range" min="60" max="140" value="100" step="5"><output id="midiTempoValue"></output></label>
   <label for="midiPreviewMode">Музыка для режима <select id="midiPreviewMode"><option value="flight">Полёт</option><option value="boss">Бой с боссом</option></select></label>
-  <div class="midi-actions"><button id="midiPreview" type="button">Прослушать</button><button id="midiDefaults" type="button">Стандартные настройки</button><a id="midiDownload" download>Скачать оригинал MIDI</a></div>
+  <div class="midi-actions"><button id="midiPreview" type="button">Прослушать</button><button id="midiDefaults" type="button">Стандартные настройки</button><a id="midiDownload" download>Скачать оригинал MIDI</a><button id="midiExport" type="button" hidden>Скачать загруженный MIDI</button></div>
   <p id="midiMessage" role="status"></p>
 </details>
 <details id="profileBackup">
@@ -2226,6 +2226,7 @@ function refreshZoneMusic(){
     ui.midiDownload.download=entry.filename;
     ui.midiDownload.href='data:audio/midi;base64,'+entry.data;
   }
+  ui.midiExport.hidden=!track;
   ui.midiRemove.disabled=!track||ui.midiUpload.disabled;
   for(const key of Object.keys(defaultZoneMix))ui[key].value=mix[key];
   ui.midiHighpassValue.value=mix.midiHighpass+' Гц';
@@ -2241,7 +2242,7 @@ function setupZoneMusic(){
     try{
       const db=await openMidiLibrary();
       for(const row of await midiStorage(db,'getAll')){
-        try{customTracks.set(row.index,{...parseMidi(row.buffer),name:row.name});}catch{}
+        try{customTracks.set(row.index,{...parseMidi(row.buffer),name:row.name,buffer:row.buffer});}catch{}
       }
       return db;
     }catch{return null;}
@@ -2265,6 +2266,15 @@ function setupZoneMusic(){
     saveZoneMixes();
     ui.midiMessage.textContent='Стандартные настройки восстановлены.';
   };
+  ui.midiExport.onclick=()=>{
+    const slot=midiSlotKey(Number(ui.musicZone.value),ui.midiPreviewMode.value==='boss');
+    const track=customTracks.get(slot);
+    if(!track)return;
+    const url=URL.createObjectURL(new Blob([track.buffer],{type:'audio/midi'}));
+    const link=document.createElement('a');
+    link.href=url;link.download=track.name;link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
   ui.midiUpload.onchange=async()=>{
     const file=ui.midiUpload.files[0],index=Number(ui.musicZone.value);
     const battle=ui.midiPreviewMode.value==='boss',key=midiSlotKey(index,battle);
@@ -2277,7 +2287,7 @@ function setupZoneMusic(){
       const buffer=await file.arrayBuffer(),track=parseMidi(buffer),db=await library;
       let saved=false;
       if(db)try{await midiStorage(db,'put',{index:key,buffer,name:file.name});saved=true;}catch{}
-      customTracks.set(key,{...track,name:file.name});
+      customTracks.set(key,{...track,name:file.name,buffer});
       if(previewZone===index)stopMidi();
       ui.midiMessage.textContent=saved?'Трек сохранён: '+slot+'.':'Трек доступен до закрытия игры. Хранилище недоступно.';
     }catch(error){ui.midiMessage.textContent=error.message;}
