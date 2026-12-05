@@ -685,6 +685,17 @@ async function main() {
           compact.count>0&&compact.count<second.count&&ctx.globalAlpha===1;
       }finally{ctx=previousCtx;w=previousWidth;h=previousHeight;}
     })()`),'Distant comets move across the background with a lighter Android rendering path');
+    assert(await evaluate(`(()=>{
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=120;
+      const layer=canvas.getContext('2d'),world={x:.5,y:.5,r:.34,tint:'#96a9dc'};
+      const sample=light=>{
+        layer.clearRect(0,0,120,120);paintWorld(layer,120,120,world,1691,light);
+        return [layer.getImageData(32,60,1,1).data[2],layer.getImageData(88,60,1,1).data[2]];
+      };
+      const left=sample({x:-.84,y:0,z:.54}),right=sample({x:.84,y:0,z:.54});
+      return left[0]>left[1]+35&&right[1]>right[0]+35&&planetLight(0).x<0&&planetLight(1).x>0;
+    })()`),'The lit side of a planet follows the sector light direction');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
