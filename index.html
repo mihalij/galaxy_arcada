@@ -1158,6 +1158,10 @@ html body #shop > article.hangar-workspace{
 }
 #shop #previewName{display:block;color:var(--ui-ink);overflow-wrap:anywhere;font-size:clamp(11px,1.6vw,16px);line-height:1.24}
 #shop #previewStyle{margin:3px 0 0;font-size:clamp(10px,1.5vw,13px);line-height:1.28;overflow-wrap:anywhere}
+#shop #skins .skin-thumbnail{
+  width:100%;height:auto;max-height:82px;aspect-ratio:112/78;object-fit:contain;touch-action:pan-y;
+  border-radius:4px;background:radial-gradient(ellipse at 50% 58%,var(--ui-shadow),transparent 72%);
+}
 #shop #previewCompare[hidden],#shop #previewCompareLegend[hidden]{display:none}
 #shop #previewCompareLegend{display:grid;grid-template-columns:1fr 1fr;gap:4px;text-align:center;color:var(--ui-muted);font-size:clamp(9px,1.3vw,12px)}
 #shop #previewCompare[aria-pressed=true]{color:var(--ui-focus);border-color:var(--ui-focus)}
@@ -2528,6 +2532,7 @@ function shopCard(container,label,description,action,disabled,onClick,color,onPr
     card.onpointerenter=event=>{if(event.pointerType==='mouse')onPreview();};
   }
   card.append(actions);container.append(card);
+  return card;
 }
 function normalizeHangarText(value){
   return value.toLocaleLowerCase('ru').replaceAll('ё','е').trim();
@@ -2571,7 +2576,7 @@ function refreshShop(message=''){
   skins.forEach((s,i)=>{
     const equipped=wallet.skin===i,owned=wallet.owned.includes(i),price=2*shopPrice(s.cost);
     const locked=!owned&&Boolean(s.resets&&wallet.resets<s.resets);
-    shopCard(ui.skins,s.name,skinStyles[i].detail+' '+(owned?'В коллекции.':s.resets?'Особый скин · сбросов: '+s.resets+'.':'Цена '+price+' 💎'),
+    const card=shopCard(ui.skins,s.name,skinStyles[i].detail+' '+(owned?'В коллекции.':s.resets?'Особый скин · сбросов: '+s.resets+'.':'Цена '+price+' 💎'),
       equipped?'Выбран':owned||s.resets&&!locked?'Выбрать':locked?'После сброса':'Купить',equipped||locked||(!owned&&wallet.crystals<price),()=>{
         if(!owned){
           if(locked||wallet.crystals<price)return;
@@ -2579,6 +2584,7 @@ function refreshShop(message=''){
         }
         wallet.skin=i;saveWallet();sound('coin');refreshShop('Выбран скин «'+s.name+'».');
       },s.color,()=>previewShip(wallet.weapon,i));
+    card.prepend(makeSkinThumbnail(wallet.weapon,i));
   });
   arsenalOrder.forEach(i=>{
     const item=weapons[i];
@@ -4503,6 +4509,20 @@ function refreshLaunchShip(){
     layer.translate(surface.width/2,surface.height/2);layer.rotate(-.16);layer.scale(2.07,2.07);
     drawPilotShip(wallet.weapon,wallet.skin,10);
   }finally{layer.restore();ctx=main;}
+}
+function makeSkinThumbnail(weapon,skin){
+  const thumbnail=document.createElement('canvas');
+  thumbnail.className='skin-thumbnail';thumbnail.width=112;thumbnail.height=78;
+  thumbnail.setAttribute('aria-hidden','true');
+  const layer=thumbnail.getContext('2d');
+  if(layer){
+    const original=ctx;
+    try{
+      ctx=layer;layer.translate(56,38);layer.scale(.79,.79);
+      drawPilotShip(weapon,skin,8);
+    }finally{ctx=original;}
+  }
+  return thumbnail;
 }
 function previewShip(weapon=wallet.weapon,skin=wallet.skin){
   const equipped=weapon===wallet.weapon&&skin===wallet.skin;
