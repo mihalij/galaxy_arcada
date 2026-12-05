@@ -1,5 +1,7 @@
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
+const { readFile } = require('node:fs/promises');
+const { setTimeout: delay } = require('node:timers/promises');
 
 const root = path.resolve(__dirname, '..');
 
@@ -18,7 +20,34 @@ function git(...args) {
   return run('git', args, true);
 }
 
-function publish(args) {
+async function verifyPublicPages(revision) {
+  const base = 'https://mihalij.github.io/galaxy_arcada/';
+  const files = ['index.html', 'sw.js', 'app.webmanifest'];
+  const normalize = text => text.replaceAll('\r\n', '\n');
+  const expected = await Promise.all(files.map(async file =>
+    normalize(await readFile(path.join(root, 'dist', file), 'utf8'))));
+  const deadline = Date.now() + 120_000;
+  let pending = files;
+  for (let attempt = 0; Date.now() < deadline; attempt++) {
+    const matches = await Promise.all(files.map(async (file, index) => {
+      const url = new URL(file === 'index.html' ? './' : file, base);
+      url.searchParams.set('deploy', revision.slice(0, 12) + '-' + attempt);
+      try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(8_000), cache: 'no-store' });
+        return response.ok && normalize(await response.text()) === expected[index];
+      } catch {
+        return false;
+      }
+    }));
+    pending = files.filter((_, index) => !matches[index]);
+    if (!pending.length) return;
+    if (attempt === 0) console.log('Waiting for the tested game to reach GitHub Pages.');
+    await delay(4_000);
+  }
+  throw Error('GitHub accepted both branches, but the public files did not match in time: ' + pending.join(', '));
+}
+
+async function publish(args) {
   if (args.length > 1 || (args.length === 1 && args[0] !== '--push')) {
     throw Error('Usage: node scripts/publish-pages.cjs [--push]');
   }
@@ -48,12 +77,12 @@ function publish(args) {
   if (branches.get('refs/heads/main') !== main || branches.get('refs/heads/gh-pages') !== pages) {
     throw Error('GitHub branch heads do not match the tested commits.');
   }
-  console.log('GitHub branch heads verified. GitHub Pages builds from gh-pages.');
+  console.log('GitHub branch heads verified. Checking the public game.');
+  await verifyPublicPages(pages);
+  console.log('Verified the public game, service worker, and manifest.');
 }
 
-try {
-  publish(process.argv.slice(2));
-} catch (error) {
+publish(process.argv.slice(2)).catch(error => {
   console.error(error.message);
   process.exitCode = 1;
-}
+});
