@@ -770,6 +770,15 @@ async function main() {
         !ui.collectionCards.textContent.includes(zones[index].boss)&&typeof drawOrbitalFort==='undefined'&&
         normalizeZoneMixes({8:{midiTempo:115}})[8].midiTempo===115;
     })()`),'The retired location is absent from the route and catalogs without renumbering MIDI slots');
+    assert(await evaluate(`(()=>{
+      const previous=player.hp;
+      try{
+        player.hp=1;updatePlayerStatus();
+        if(ui.shieldFrame.dataset.critical!=='true'||!ui.shield.getAttribute('aria-label').includes('критический'))return false;
+        player.hp=player.maxHp;updatePlayerStatus();
+        return ui.shieldFrame.dataset.critical==='false';
+      }finally{player.hp=previous;updatePlayerStatus();}
+    })()`),'The shield warning clears after recovery');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
