@@ -110,6 +110,14 @@ async function checkAndroidLayout({send,evaluate},url){
       distance.width>0&&distance.right<=tile.right+1&&boss.width>0&&boss.right<=hud.right+1,
       'Android HUD fits at density '+density+' '+JSON.stringify(layout));
   }
+  assert(await evaluate(`(()=>{
+    spawnBoss();boss.hp=boss.maxHp*.3;boss.attackName='Продолжительный луч орбитального обстрела';updateBossHud();
+    const meter=ui.bossMeter.getBoundingClientRect(),attack=ui.bossAttack.getBoundingClientRect();
+    const fits=meter.top>=attack.bottom&&meter.right<=innerWidth&&meter.width>150&&
+      getComputedStyle(ui.bossMeter,'::after').width!=='auto';
+    boss=null;updateBossHud();
+    return fits;
+  })()`),'The 320px Android HUD keeps the critical meter below long attack names');
   await send('Page.bringToFront');
   await eventually(()=>evaluate("!document.hidden&&document.hasFocus()"),'Android page focus');
   assert(await evaluate(`(()=>{
@@ -346,8 +354,12 @@ async function main() {
       if(ui.bossAttack.dataset.ready!=='true'||!ui.bossAttack.textContent.includes(bossCounterattacks[boss.weapon].name))return false;
       fireBossWeapon();boss.fire=.7;updateBossHud();
       const changed=ui.bossAttack.dataset.ready==='false'&&ui.bossAttack.textContent.includes(bossCounterattacks[boss.weapon].name);
+      boss.hp=boss.maxHp*.34;updateBossHud();
+      if(ui.bossHud.dataset.critical!=='false')return false;
+      boss.hp=boss.maxHp*.31;updateBossHud();
+      if(ui.bossHud.dataset.critical!=='true'||!ui.bossMeter.getAttribute('aria-valuetext').includes('Критический'))return false;
       boss=null;updateBossHud();
-      return changed&&ui.bossAttack.hidden;
+      return changed&&ui.bossAttack.hidden&&ui.bossHud.dataset.critical==='false';
     })()`),'The HUD shows alternating attacks during combat and hides the label outside combat');
     assert(await evaluate(`(()=>{
       const previous={caches,medkitTimer,zoneTime,hp:player.hp,poisonLoss:player.poisonLoss,effects:player.effects};

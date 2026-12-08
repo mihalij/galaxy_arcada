@@ -1008,6 +1008,14 @@ html[data-platform=android] body #flightHud .boss-meter{height:clamp(8px,1.35vw,
 }
 </style>
 <style id="bossAttackStyle">
+#flightHud #bossHud[data-critical=true]{--boss-color:#ffbf7e}
+#flightHud #bossHud[data-critical=true] #bossFill{
+ background:repeating-linear-gradient(135deg,#ffc58b 0 6px,#de8854 6px 9px);
+}
+#flightHud #bossHud[data-phase=fight] #bossMeter::after{
+ content:'';position:absolute;inset:0 auto 0 var(--boss-critical-point);
+ width:2px;background:#ffe4c1;border-left:1px solid #141523;pointer-events:none;
+}
 #flightHud #bossAttack[hidden]{display:none}
 #flightHud #bossAttack[data-ready=true]{color:#ffd185;font-weight:850}
 #flightHud #bossHud[data-phase=fight] .boss-info{
@@ -2929,7 +2937,8 @@ function setText(element,value){
   if(element.textContent!==next)element.textContent=next;
 }
 const numberFormat=new Intl.NumberFormat('ru-RU');
-const bossArrival=120;
+const bossArrival=120,bossCriticalFraction=1/3;
+ui.bossMeter.style.setProperty('--boss-critical-point',bossCriticalFraction*100+'%');
 function hudFloor(){
   return ((ui.flightHud.getBoundingClientRect().height||82)+21)/viewScale;
 }
@@ -3087,7 +3096,11 @@ function updateBossHud(){
   if(ui.bossName.title!==title)ui.bossName.title=title;
   const seconds=Math.ceil(remaining);
   setText(ui.bossValue,boss?Math.ceil(percent)+'%':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'));
-  ui.bossFill.style.width=percent+'%';
+  const critical=Boolean(boss&&boss.hp<=boss.maxHp*bossCriticalFraction);
+  if(ui.bossHud.dataset.critical!==String(critical))ui.bossHud.dataset.critical=String(critical);
+  const accessibleValue=boss?ui.bossValue.textContent+(critical?' · Критический запас здоровья':''):ui.bossValue.textContent;
+  if(ui.bossMeter.getAttribute('aria-valuetext')!==accessibleValue)ui.bossMeter.setAttribute('aria-valuetext',accessibleValue);
+  if(ui.bossFill.style.width!==percent+'%')ui.bossFill.style.width=percent+'%';
   if(ui.bossMeter.getAttribute('aria-valuenow')!==String(Math.round(percent))){
     ui.bossMeter.setAttribute('aria-valuenow',String(Math.round(percent)));
   }
@@ -4860,7 +4873,7 @@ function drawBoss(model=boss){
   const live=model===boss;
   const thrust=live&&!reducedMotion?11+3*Math.sin(clock*20):8;
   const edge=trim+'d0',dark='#101726';
-  const critical=live&&model.hp<=model.maxHp/3;
+  const critical=live&&model.hp<=model.maxHp*bossCriticalFraction;
   const impact=live?clamp(1-(time-(model.armorHitAt??-Infinity))/.15,0,1):0;
   ctx.save();
   ctx.translate(x,y);
