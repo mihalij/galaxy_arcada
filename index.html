@@ -1008,6 +1008,9 @@ html[data-platform=android] body #flightHud .boss-meter{height:clamp(8px,1.35vw,
 }
 </style>
 <style id="bossAttackStyle">
+#flightHud #shieldFrame[data-critical=true]{--frame-accent:#ffbf7e;border-color:#ffbf7e}
+#flightHud #shieldFrame[data-critical=true] #shield{color:#ffcf9f}
+#flightHud #shieldFrame[data-critical=true] #shieldPips .charged{background:#ffbf7e}
 #flightHud #bossHud[data-critical=true]{--boss-color:#ffbf7e}
 #flightHud #bossHud[data-critical=true] #bossFill{
  background:repeating-linear-gradient(135deg,#ffc58b 0 6px,#de8854 6px 9px);
@@ -1308,7 +1311,7 @@ html body #shop > article.hangar-workspace{
     </div>
   </div>
   <div class="hud-telemetry">
-  <div class="status-frame shield-frame">
+  <div id="shieldFrame" class="status-frame shield-frame">
     <span class="shield-icon" aria-hidden="true"></span><strong class="sr-only">Щит</strong><b id="shield">3/3</b><div id="shieldPips" aria-hidden="true"></div>
   </div>
   <div class="status-frame level-frame">
@@ -3043,6 +3046,12 @@ function updateRecord(){
 }
 function updatePlayerStatus(){
   setText(ui.shield,player.hp+'/'+player.maxHp);
+  const critical=player.hp>0&&player.hp<=Math.max(1,Math.floor(player.maxHp/3));
+  if(ui.shieldFrame.dataset.critical!==String(critical))ui.shieldFrame.dataset.critical=String(critical);
+  const label=critical?'Щит · критический запас':'Щит';
+  if(ui.shield.getAttribute('aria-label')!==label+' '+ui.shield.textContent){
+    ui.shield.setAttribute('aria-label',label+' '+ui.shield.textContent);
+  }
   if(ui.shieldPips.children.length!==player.maxHp){
     ui.shieldPips.replaceChildren();
     for(let i=0;i<player.maxHp;i++)ui.shieldPips.append(document.createElement('span'));
