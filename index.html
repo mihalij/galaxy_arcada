@@ -3413,16 +3413,46 @@ function updateSpecialist(o,dt){
     flare(o.x,o.y,kind.color,65,.2);o.fire=2.24;
   }
 }
+const defaultEnemyMineRadius=45;
 function updateEnemyMines(dt){
   for(const mine of enemyMines){
     mine.wait-=dt;
     if(mine.wait>0)continue;
-    const radius=mine.radius??45,spokes=mine.spokes??8;
+    const radius=mine.radius??defaultEnemyMineRadius,spokes=mine.spokes??8;
     if(near(mine,player,radius)){if(mine.ice)player.chill=1.25;damage(enemyHitDamage());}
     wave(mine.x,mine.y,mine.color,radius+23);flare(mine.x,mine.y,mine.color,radius+29,.24);
     for(let i=0;i<spokes;i++)specialistBolt({kind:mine},mine.x,mine.y,i*Math.PI*2/spokes,170);
   }
   enemyMines=enemyMines.filter(mine=>mine.wait>0);
+}
+function drawEnemyMine(mine){
+  const radius=mine.radius??defaultEnemyMineRadius;
+  if(!inView(mine.x,mine.y,radius+4))return;
+  const imminent=1-clamp(mine.wait/.4,0,1);
+  ctx.save();
+  ctx.translate(mine.x,mine.y);
+  ctx.lineWidth=1.5+imminent;
+  ctx.strokeStyle=mine.color;
+  ctx.fillStyle=mine.color;
+  ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);
+  ctx.globalAlpha=.07+imminent*.13;ctx.fill();
+  ctx.globalAlpha=.75+imminent*.25;
+  ctx.setLineDash([6,4]);ctx.stroke();ctx.setLineDash([]);
+
+  ctx.globalAlpha=1;
+  ctx.beginPath();
+  for(let i=0;i<8;i++){
+    const angle=Math.PI*i/4;
+    const edge=i%2===0?13:9;
+    ctx.lineTo(Math.cos(angle)*edge,Math.sin(angle)*edge);
+  }
+  ctx.closePath();
+  ctx.fillStyle='#111927';ctx.fill();ctx.stroke();
+
+  ctx.fillStyle=mine.color;
+  ctx.globalAlpha=reducedMotion?1:.75+.25*Math.cos(clock*(8+imminent*10));
+  ctx.beginPath();ctx.arc(0,0,3.8+imminent*1.6,0,Math.PI*2);ctx.fill();
+  ctx.restore();
 }
 function drawSpecialistEffects(o){
   const color=o.kind.color;
@@ -5840,10 +5870,7 @@ function render(){
   if(shake&&!reducedMotion)ctx.translate(Math.sin(clock*120)*shake*16,Math.cos(clock*103)*shake*12);
   drawEventEffects();
   drawBossThreats();drawZoneWarnings();
-  for(const mine of enemyMines){
-    ctx.strokeStyle=mine.color;ctx.setLineDash([5,6]);ctx.beginPath();ctx.arc(mine.x,mine.y,mine.radius??44,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle=mine.color;ctx.fillRect(mine.x-4,mine.y-4,8,8);
-  }
+  for(const mine of enemyMines)drawEnemyMine(mine);
   drawFlares();
   if(mode==='play'||mode==='paused')drawEngineTrail();
   for(const o of objects){
