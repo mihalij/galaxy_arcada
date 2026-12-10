@@ -779,6 +779,18 @@ async function main() {
         return ui.shieldFrame.dataset.critical==='false';
       }finally{player.hp=previous;updatePlayerStatus();}
     })()`),'The shield warning clears after recovery');
+    assert(await evaluate(`(()=>{
+      const previous={hp:player.hp,poisonLoss:player.poisonLoss,shieldImpact:player.shieldImpact};
+      try{
+        player.hp=player.maxHp-2;player.poisonLoss=1;
+        player.shieldImpact={life:.18,previousHp:player.maxHp};
+        updatePlayerStatus();
+        const pips=ui.shieldPips.children;
+        if(pips[pips.length-2].className!=='lost'||pips[pips.length-1].className!=='corroded')return false;
+        player.shieldImpact=null;updatePlayerStatus();
+        return pips[pips.length-2].className===''&&pips[pips.length-1].className==='corroded';
+      }finally{Object.assign(player,previous);updatePlayerStatus();}
+    })()`),'Recently lost shields are distinct from corroded cells');
     await checkOffline(devtools,base);
     await evaluate("distance=5000;player.hp=1;player.hit=0;damage()");
     await eventually(()=>evaluate("bestDistance===5000&&localStorage.getItem(bestDistanceKey)==='5000'"),'distance record saved');
