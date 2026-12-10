@@ -3659,6 +3659,8 @@ function fireZoneAttack(o,heading,targetX,targetY){
   o.volley++;o.fire=Math.max(.31,delay*(1.12-pilot.pressure*.26)/(patrolDifficulty().pace*distancePressure()));
   if(zone!==3&&zone!==4&&zone!==5&&zone!==6&&zone!==7)sound('enemy');
 }
+const zoneRayHalfWidth=13;
+const portalShotOffsets=[-.24,0,.24];
 function updateZoneWarnings(dt){
   for(const shot of zoneWarnings){
     if(shot.mount){
@@ -3669,14 +3671,14 @@ function updateZoneWarnings(dt){
     if(shot.wait>0)continue;
     if(shot.type==='ray'){
       if(!shot.activeSound){sound('enemy');shot.activeSound=true;}
-      if(onBossRay(shot,player,13))damage(enemyHitDamage(),undefined,false,shot);
+      if(onBossRay(shot,player,zoneRayHalfWidth))damage(enemyHitDamage(),undefined,false,shot);
       shot.active-=dt;
       if(shot.active<=0)shot.done=true;
       continue;
     }
     const source={kind:{color:shot.color,effect:shot.effect}};
     if(shot.type==='portal'){
-      for(const offset of [-.24,0,.24])zoneBolt(source,shot.x,shot.y,shot.angle+offset,302);
+      for(const offset of portalShotOffsets)zoneBolt(source,shot.x,shot.y,shot.angle+offset,302);
     }else zoneBolt(source,shot.x,shot.y,shot.angle,shot.speed,{ice:shot.ice,r:shot.ice?5:7});
     sound('enemy');shot.done=true;
   }
@@ -3685,12 +3687,36 @@ function updateZoneWarnings(dt){
 function drawZoneWarnings(){
   ctx.save();
   for(const shot of zoneWarnings){
-    ctx.strokeStyle=shot.color;ctx.globalAlpha=shot.wait>0?.48:.91;
-    ctx.lineWidth=shot.type==='ray'&&shot.wait<=0?18:1.6;
-    ctx.setLineDash(shot.wait>0?[6,8]:[]);
-    ctx.beginPath();drawRay(shot);ctx.stroke();
-    if(shot.type==='portal'){
-      ctx.setLineDash([]);ctx.beginPath();ctx.arc(shot.x,shot.y,15,0,Math.PI*2);ctx.stroke();
+    const charging=shot.wait>0;
+    const beam=shot.type==='ray';
+    const portal=shot.type==='portal';
+    const urgency=1-clamp(shot.wait/.35,0,1);
+    ctx.strokeStyle=shot.color;
+    ctx.beginPath();
+    if(portal){
+      for(const offset of portalShotOffsets)drawRay(shot,shot.angle+offset);
+    }else drawRay(shot);
+
+    if(beam){
+      ctx.globalAlpha=charging?.12+urgency*.14:.72;
+      ctx.lineWidth=zoneRayHalfWidth*2;
+      ctx.stroke();
+    }
+    ctx.lineWidth=beam&&!charging?4:1.75;
+    ctx.globalAlpha=charging?.48+urgency*.36:1;
+    ctx.strokeStyle=beam&&!charging?'#fff':shot.color;
+    ctx.setLineDash(charging?[6,8]:[]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const marker=portal?15:beam?8:4;
+    ctx.strokeStyle=shot.color;
+    ctx.fillStyle='#111927';
+    ctx.beginPath();ctx.arc(shot.x,shot.y,marker,0,Math.PI*2);
+    ctx.fill();ctx.stroke();
+    if(portal){
+      ctx.beginPath();ctx.arc(shot.x,shot.y,marker*.55,0,Math.PI*2);
+      ctx.stroke();
     }
   }
   ctx.restore();
@@ -3978,10 +4004,10 @@ function onBossRay(ray,target,radius){
   const cos=Math.cos(ray.angle),sin=Math.sin(ray.angle);
   return dx*cos+dy*sin>=0&&Math.abs(dx*sin-dy*cos)<radius;
 }
-function drawRay(ray){
+function drawRay(ray,angle=ray.angle){
   const length=Math.hypot(w,h);
   ctx.moveTo(ray.x,ray.y);
-  ctx.lineTo(ray.x+Math.cos(ray.angle)*length,ray.y+Math.sin(ray.angle)*length);
+  ctx.lineTo(ray.x+Math.cos(angle)*length,ray.y+Math.sin(angle)*length);
 }
 function fireMountedBeam(mountX,mountY,radius,direction,active,targetX,targetY){
   const x=boss.x+boss.r*mountX,y=boss.y+boss.r*mountY;
