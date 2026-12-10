@@ -1008,6 +1008,7 @@ html[data-platform=android] body #flightHud .boss-meter{height:clamp(8px,1.35vw,
 }
 </style>
 <style id="bossAttackStyle">
+#flightHud #shieldPips .lost{background:#ff8267;box-shadow:0 0 5px #ff8267;opacity:var(--shield-hit-alpha,1)}
 #flightHud #shieldFrame[data-critical=true]{--frame-accent:#ffbf7e;border-color:#ffbf7e}
 #flightHud #shieldFrame[data-critical=true] #shield{color:#ffcf9f}
 #flightHud #shieldFrame[data-critical=true] #shieldPips .charged{background:#ffbf7e}
@@ -3056,8 +3057,14 @@ function updatePlayerStatus(){
     ui.shieldPips.replaceChildren();
     for(let i=0;i<player.maxHp;i++)ui.shieldPips.append(document.createElement('span'));
   }
+  const impact=player.shieldImpact;
+  const opacity=impact?String(Math.max(.25,Math.ceil(impact.life/.036)/10)):'';
+  if(ui.shieldPips.style.getPropertyValue('--shield-hit-alpha')!==opacity){
+    ui.shieldPips.style.setProperty('--shield-hit-alpha',opacity);
+  }
   for(let i=0;i<player.maxHp;i++){
-    ui.shieldPips.children[i].className=i<player.hp?'charged':i>=player.maxHp-player.poisonLoss?'corroded':'';
+    const state=i<player.hp?'charged':i>=player.maxHp-player.poisonLoss?'corroded':i<(impact?.previousHp??0)?'lost':'';
+    if(ui.shieldPips.children[i].className!==state)ui.shieldPips.children[i].className=state;
   }
   updateEffectHud();
   ui.bonusFrame.dataset.active=String(Boolean(activeBonus));
@@ -3844,7 +3851,7 @@ function damage(amount=1,effect,sustained=false,source){
   if(player.hp<=0||(!sustained&&player.hit>0)||activeBonus?.id==='guard')return;
   const impactColor=projectileEffects[effect??(sustained?'fire':'')]?.color??'#78efe7';
   const dx=(source?.x??player.x)-player.x,dy=(source?.y??player.y)-player.y;
-  player.shieldImpact={angle:Math.hypot(dx,dy)>1?Math.atan2(dy,dx):null,color:impactColor,life:.36};
+  player.shieldImpact={angle:Math.hypot(dx,dy)>1?Math.atan2(dy,dx):null,color:impactColor,life:.36,previousHp:player.hp};
   const screenLevel=wallet.levels[8];
   if(screenLevel&&time>=player.screenReady){
     player.screenReady=time+[0,42,37,32,27,22,19,16,13,12,11,10,9][screenLevel];player.hit=.42;
