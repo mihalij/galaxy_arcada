@@ -1012,6 +1012,7 @@ html[data-platform=android] body #flightHud .boss-meter{height:clamp(8px,1.35vw,
 #flightHud #shieldFrame[data-critical=true]{--frame-accent:#ffbf7e;border-color:#ffbf7e}
 #flightHud #shieldFrame[data-critical=true] #shield{color:#ffcf9f}
 #flightHud #shieldFrame[data-critical=true] #shieldPips .charged{background:#ffbf7e}
+#flightHud #shieldFrame #shieldPips .charged.recharged{background:#b4ffce;box-shadow:0 0 6px #8effa8}
 #flightHud #bossHud[data-critical=true]{--boss-color:#ffbf7e}
 #flightHud #bossHud[data-critical=true] #bossFill{
  background:repeating-linear-gradient(135deg,#ffc58b 0 6px,#de8854 6px 9px);
@@ -1933,7 +1934,7 @@ function updateCaches(dt){
       clearPoison();
       player.hp=Math.min(player.maxHp,player.hp+1);
       const restored=player.hp-previousHp;
-      startShieldRecharge('#8effa8');
+      startShieldRecharge('#8effa8',previousHp);
       rewards.push({x:player.x,y:player.y-24,text:poisoned?'Яд снят · +'+restored+' щ.':'+1 щит',life:1.15});
     }else if(item.repair)player.hp=Math.min(player.maxHp-player.poisonLoss,player.hp+1);
     else {
@@ -3063,7 +3064,8 @@ function updatePlayerStatus(){
     ui.shieldPips.style.setProperty('--shield-hit-alpha',opacity);
   }
   for(let i=0;i<player.maxHp;i++){
-    const state=i<player.hp?'charged':i>=player.maxHp-player.poisonLoss?'corroded':i<(impact?.previousHp??0)?'lost':'';
+    const restored=player.shieldRecharge&&i>=player.shieldRecharge.previousHp;
+    const state=i<player.hp?(restored?'charged recharged':'charged'):i>=player.maxHp-player.poisonLoss?'corroded':i<(impact?.previousHp??0)?'lost':'';
     if(ui.shieldPips.children[i].className!==state)ui.shieldPips.children[i].className=state;
   }
   updateEffectHud();
@@ -4265,8 +4267,9 @@ function finishBoss(){
   if(sector%activeZoneIds.length===0)zoneOrder=shuffle(zoneOrder,previous);
   zoneTime=0;event=null;eventTime=0;queueEvent();
   announce('Босс побеждён · Щит восстановлен · '+currentZone().name,4);sectorBanner=3;noteStep=0;nextNote=0;enemyTimer=2;
+  const previousHp=player.hp;
   player.hp=player.maxHp;player.repair=0;player.poisonLoss=0;player.effects={};
-  startShieldRecharge('#7bfff0');
+  startShieldRecharge('#7bfff0',previousHp);
   wave(player.x,player.y,'#7bfff0',88);
 }
 function update(dt){
@@ -5724,8 +5727,8 @@ function drawBossArrival(model){
   ctx.restore();
 }
 const shieldRechargeDuration=.78;
-function startShieldRecharge(color){
-  player.shieldRecharge={color,life:shieldRechargeDuration};
+function startShieldRecharge(color,previousHp=player.hp){
+  player.shieldRecharge={color,previousHp,life:shieldRechargeDuration};
 }
 function drawShieldRecharge(){
   if(!player.shieldRecharge)return;
