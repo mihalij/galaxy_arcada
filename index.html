@@ -979,6 +979,13 @@ body:not([data-mode=play]) #flightHud #effectStatus,#flightHud #effectStatus[hid
  line-height:1.15;font-size:clamp(9px,1.2vw,13px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 #flightHud #bonusGauge{grid-row:3;grid-column:1/-1;width:100%;height:3px}
+#flightHud #bonusFrame[data-expiring=true]{border-color:#ffbf69}
+#flightHud #bonusFrame[data-expiring=true] #bonusTime{color:#ffe0ae;text-shadow:0 0 7px #ff8f54}
+#flightHud #bonusFrame[data-expiring=true] #bonusFill{background:#ffbf69}
+@media(prefers-reduced-motion:no-preference){
+ #flightHud #bonusFrame[data-expiring=true] #bonusTime{animation:bonus-expiry .85s ease-in-out infinite alternate}
+}
+@keyframes bonus-expiry{from{text-shadow:0 0 2px #ff8f54}to{text-shadow:0 0 12px #ff8f54}}
 @media(min-width:851px){
  #flightHud .hud-row{gap:clamp(10px,1.5vw,24px)}
  #flightHud .hud-readouts{margin-inline-start:auto}
@@ -3205,6 +3212,8 @@ function updatePlayerStatus(){
   updateEffectHud();
   ui.bonusFrame.dataset.active=String(Boolean(activeBonus));
   ui.bonusFrame.dataset.kind=activeBonus?.id??'';
+  const expiring=String(Boolean(activeBonus)&&bonusLeft<=3);
+  if(ui.bonusFrame.dataset.expiring!==expiring)ui.bonusFrame.dataset.expiring=expiring;
   ui.bonusGauge.hidden=!activeBonus;
   const width=activeBonus&&bonusTotal?clamp(bonusLeft/bonusTotal,0,1)*100+'%':'0%';
   if(ui.bonusFill.style.width!==width)ui.bonusFill.style.width=width;
