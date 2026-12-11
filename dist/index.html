@@ -1245,6 +1245,8 @@ html body #shop > article.hangar-workspace{
 #flightHistory summary{cursor:pointer;color:var(--ui-focus);font-size:13px;font-weight:750}
 #flightHistoryList{display:grid;gap:4px;padding:0;list-style:none;margin:6px 0 0}
 #flightHistoryList:empty{display:none}
+#flightHistory .history-filter{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:12px}
+#flightHistory .history-filter select{min-width:0;max-width:100%;font-size:inherit}
 #flightHistoryList li{border-top:1px solid var(--ui-dim);padding:4px 0;color:var(--ui-muted);font-size:12px;line-height:1.35}
 #panel #flightHistoryList button{display:block;margin-top:5px;padding:4px 8px;min-height:28px;font-size:12px}
 #flightHistoryList strong{display:block;color:var(--ui-ink);font-variant-numeric:tabular-nums}
@@ -1377,7 +1379,7 @@ html body #shop > article.hangar-workspace{
 <div class="launch-bay"><canvas id="launchPreview" width="360" height="185" aria-hidden="true"></canvas>
 <div class="launch-equipment"><span>Оружие<b id="launchWeapon"></b></span><span>Скин<b id="launchSkin"></b></span></div></div></div><div class="menu-actions"><button id="go">Взлететь</button><button id="trainingRetry" type="button" hidden>Повторить бой</button><button id="flightExit" type="button" aria-haspopup="dialog" hidden>Завершить вылет</button><button id="trainingExit" type="button" hidden>Выйти из тренировки</button><button id="shopOpen">Ангар</button><button id="collectionOpen" type="button" aria-haspopup="dialog">Коллекция</button><button id="settingsOpen" aria-expanded="false" aria-controls="settingsPanel">Настройки</button></div>
 <div class="theme-dock"><label class="theme-control" for="themeSelect">Цвет интерфейса</label><select id="themeSelect"><option value="violet">Фиолетовый</option><option value="cyan">Голубой</option><option value="amber">Янтарный</option><option value="jade">Нефритовый</option><option value="rose">Розовый</option><option value="mono">Графитовый</option><option value="coral">Коралловый</option><option value="arctic">Арктический</option><option value="forge">Ржавая сталь</option><option value="nova">Неоновая туманность</option><option value="solar">Солнечный ветер</option></select><div id="themeSwatches" role="group" aria-label="Образцы цветов интерфейса"></div></div>
-<details id="flightHistory"><summary>Журнал вылетов</summary><p id="historyBestDistance" hidden></p><p id="flightHistoryEmpty">Завершённых вылетов пока нет.</p><ol id="flightHistoryList"></ol></details>
+<details id="flightHistory"><summary>Журнал вылетов</summary><p id="historyBestDistance" hidden></p><label class="history-filter" for="historyFilter">Показать <select id="historyFilter"><option value="all">Все вылеты</option><option value="score">Рекорды счёта</option><option value="distance">Рекорды дистанции</option></select></label><p id="flightHistoryEmpty" role="status">Завершённых вылетов пока нет.</p><ol id="flightHistoryList"></ol></details>
 <div class="flight-toolbar"><p id="prestigeStatus"></p><button id="prestigeOpen" disabled>Сброс прогресса</button></div><div id="settingsPanel" hidden><label class="theme-control"><input type="checkbox" id="spaceMotion" checked> Движение фона</label><button id="soundTest" type="button">Проверить звук</button>
 <label>Ширина панели <input id="hudWidth" type="range" min="70" max="100" step="5" value="100"><output id="hudWidthValue"></output></label>
 <label>Ширина меню <input id="menuWidth" type="range" min="70" max="100" step="5" value="100"><output id="menuWidthValue"></output></label>
@@ -2886,7 +2888,10 @@ try{
 bestDistance=Math.max(bestDistance,...flightHistory.map(entry=>entry.distance));
 const flightDateFormat=new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'short'});
 function renderFlightHistory(){
-  ui.flightHistoryList.replaceChildren(...flightHistory.map(entry=>{
+  const filter=ui.historyFilter.value;
+  const visible=filter==='all'?flightHistory:flightHistory.filter(entry=>
+    filter==='score'?entry.scoreRecord:entry.distanceRecord);
+  ui.flightHistoryList.replaceChildren(...visible.map(entry=>{
     const row=document.createElement('li'),heading=document.createElement('strong');
     const format=key=>numberFormat.format(entry[key]);
     const ending=flightEndLabels.get(entry.end);
@@ -2919,7 +2924,8 @@ function renderFlightHistory(){
     }
     return row;
   }));
-  ui.flightHistoryEmpty.hidden=flightHistory.length>0;
+  ui.flightHistoryEmpty.hidden=visible.length>0;
+  setText(ui.flightHistoryEmpty,filter==='all'?'Завершённых вылетов пока нет.':'В журнале пока нет вылетов с такой отметкой.');
   ui.historyBestDistance.hidden=!bestDistance;
   setText(ui.historyBestDistance,'Рекорд дистанции · '+numberFormat.format(bestDistance)+' км');
 }
@@ -2938,6 +2944,7 @@ function recordFlight(end){
   try{localStorage.setItem(flightHistoryKey,JSON.stringify(flightHistory));}catch{}
   if(ui.flightHistory.open)renderFlightHistory();
 }
+ui.historyFilter.onchange=renderFlightHistory;
 ui.flightHistory.ontoggle=()=>{if(ui.flightHistory.open)renderFlightHistory();};
 
 const backupVersion=1,maxBackupSize=64*1024;
