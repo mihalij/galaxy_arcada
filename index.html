@@ -5948,6 +5948,21 @@ function drawBossArrival(model){
   ctx.beginPath();ctx.moveTo(-radius+19,0);ctx.lineTo(radius-19,0);ctx.stroke();ctx.setLineDash([]);
   ctx.globalAlpha=opacity*(.44+sweep*.42);
   ctx.beginPath();ctx.moveTo(-7,6);ctx.lineTo(0,13);ctx.lineTo(7,6);ctx.stroke();
+  if(y+40<h&&w>130){
+    ctx.font='bold 12px system-ui';
+    const label='БОСС · '+model.name;
+    const labelWidth=Math.min(w-16,Math.ceil(ctx.measureText(label).width)+22);
+    const labelX=clamp(x,labelWidth/2+8,w-labelWidth/2-8)-x;
+    ctx.globalAlpha=opacity;
+    ctx.fillStyle='#0a1125';
+    ctx.fillRect(labelX-labelWidth/2,17,labelWidth,21);
+    ctx.strokeStyle=model.color;
+    ctx.lineWidth=1;
+    ctx.strokeRect(labelX-labelWidth/2,17,labelWidth,21);
+    ctx.fillStyle='#fff';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(label,labelX,28,labelWidth-12);
+  }
   ctx.restore();
 }
 const shieldRechargeDuration=.78;
