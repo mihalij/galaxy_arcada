@@ -1157,9 +1157,9 @@ html body #shop > article.hangar-workspace{
  color:var(--ui-focus);background:var(--ui-deep);border:1px solid var(--ui-dim);border-radius:5px;
 }
 #shop .hangar-search label{font-size:clamp(10px,1.3vw,13px)}
-#shop #skinAvailabilityFilter{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px}
-#shop #skinAvailabilityFilter[hidden]{display:none}
-#shop #skinAvailability{min-width:0;width:100%;font-size:inherit}
+#shop :is(#skinAvailabilityFilter,#weaponAvailabilityFilter){grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px}
+#shop :is(#skinAvailabilityFilter,#weaponAvailabilityFilter)[hidden]{display:none}
+#shop :is(#skinAvailability,#weaponAvailability){min-width:0;width:100%;font-size:inherit}
 #hangarSearch{width:100%;min-width:0;min-height:26px;padding:2px 4px;color:var(--ui-ink);background:var(--ui-dark);border:1px solid var(--ui-rim);border-radius:3px;font:inherit;font-size:clamp(10px,1.3vw,13px)}
 #hangarSearch:focus-visible{outline:2px solid var(--ui-focus);outline-offset:1px}
 #hangarSearchEmpty{color:var(--ui-muted);margin:7px 3px}
@@ -1413,7 +1413,7 @@ html body #shop > article.hangar-workspace{
    <nav class="shop-tabs" aria-label="Раздел ангара">
     <button id="tabArsenal" aria-pressed="true" aria-controls="arsenal">Оружие</button><button id="tabUpgrades" aria-pressed="false" aria-controls="upgrades">Прокачка</button><button id="tabSkins" aria-pressed="false" aria-controls="skins">Скины</button>
    </nav>
-   <div id="hangarCatalog"><div class="hangar-search"><label for="hangarSearch">Поиск</label><input id="hangarSearch" type="search" placeholder="Название или описание" autocomplete="off"><label id="skinAvailabilityFilter" for="skinAvailability" hidden>Скины <select id="skinAvailability"><option value="all">Все</option><option value="owned">В коллекции</option><option value="available">Доступны сейчас</option><option value="prestige">За сброс прогресса</option></select></label></div><p id="hangarSearchEmpty" role="status" hidden>Ничего не найдено</p><div id="arsenal" class="cards"></div><div id="upgrades" class="cards" hidden></div><div id="skins" class="cards" hidden></div></div>
+   <div id="hangarCatalog"><div class="hangar-search"><label for="hangarSearch">Поиск</label><input id="hangarSearch" type="search" placeholder="Название или описание" autocomplete="off"><label id="skinAvailabilityFilter" for="skinAvailability" hidden>Скины <select id="skinAvailability"><option value="all">Все</option><option value="owned">В коллекции</option><option value="available">Доступны сейчас</option><option value="prestige">За сброс прогресса</option></select></label><label id="weaponAvailabilityFilter" for="weaponAvailability" hidden>Оружие <select id="weaponAvailability"><option value="all">Всё оружие</option><option value="owned">Купленное</option><option value="upgradeable">Можно улучшить</option></select></label></div><p id="hangarSearchEmpty" role="status" hidden>Ничего не найдено</p><div id="arsenal" class="cards"></div><div id="upgrades" class="cards" hidden></div><div id="skins" class="cards" hidden></div></div>
   </div>
   <aside id="hangarPreview" class="airframe-preview" aria-labelledby="shipPreviewHeading">
    <strong id="shipPreviewHeading" class="preview-heading" tabindex="-1">Ваш корабль</strong>
@@ -2636,7 +2636,8 @@ function filterHangar(){
   const terms=normalizeHangarText(ui.hangarSearch.value).split(/\s+/);
   const section=shopSections.map(([,id])=>ui[id]).find(panel=>!panel.hidden);
   ui.skinAvailabilityFilter.hidden=section!==ui.skins;
-  const availability=section===ui.skins?ui.skinAvailability.value:'all';
+  ui.weaponAvailabilityFilter.hidden=section!==ui.arsenal;
+  const availability=section===ui.skins?ui.skinAvailability.value:section===ui.arsenal?ui.weaponAvailability.value:'all';
   let count=0;
   for(const card of section.children){
     card.hidden=!terms.every(term=>card.dataset.search.includes(term))||
@@ -2644,8 +2645,9 @@ function filterHangar(){
     if(!card.hidden)count++;
   }
   ui.hangarSearchEmpty.hidden=count>0;
+  setText(ui.hangarSearchEmpty,availability==='upgradeable'&&!terms.some(Boolean)?'Сейчас нет доступных улучшений оружия.':'Ничего не найдено');
 }
-ui.hangarSearch.oninput=ui.skinAvailability.onchange=()=>{
+ui.hangarSearch.oninput=ui.skinAvailability.onchange=ui.weaponAvailability.onchange=()=>{
   filterHangar();
   ui.hangarCatalog.scrollTop=0;
 };
@@ -2699,6 +2701,7 @@ function refreshShop(message=''){
         }
         wallet.weapon=i;saveWallet();sound('coin');refreshShop('Выбрано оружие «'+item.name+'».');
       },item.color,()=>previewShip(i,wallet.skin));
+    card.dataset.owned=String(owned);
     if(!owned)return;
     const [module,first,,second]=weaponTuning[i];
     const maxed=rank===weaponRankCap;
@@ -2736,6 +2739,8 @@ function refreshShop(message=''){
     button.type='button';
     button.textContent=maxed?'Оружие на максимуме':'Улучшить · '+numberFormat.format(cost)+' 🪙';
     button.disabled=maxed||wallet.coins<cost;
+    card.dataset.upgradeable=String(!button.disabled);
+    card.dataset.search=normalizeHangarText(card.dataset.search+' '+module);
     button.addEventListener('click',()=>{
       if(wallet.weaponRanks[i]!==rank||wallet.coins<cost||maxed)return;
       wallet.coins-=cost;wallet.weaponRanks[i]++;
@@ -2797,7 +2802,7 @@ ui.previewEquipped.onclick=()=>{
   previewShip();
   ui.shipPreviewHeading.focus({preventScroll:true});
 };
-ui.shopOpen.onclick=()=>{unlockSound();ui.hangarSearch.value='';ui.skinAvailability.value='all';refreshShop();ui.shop.hidden=false;ui.hangarCatalog.scrollTop=0;ui.panel.inert=true;ui.flightHud.inert=true;ui.shopClose.focus();};
+ui.shopOpen.onclick=()=>{unlockSound();ui.hangarSearch.value='';ui.skinAvailability.value='all';ui.weaponAvailability.value='all';refreshShop();ui.shop.hidden=false;ui.hangarCatalog.scrollTop=0;ui.panel.inert=true;ui.flightHud.inert=true;ui.shopClose.focus();};
 ui.shopClose.onclick=()=>{hangarSalvo=null;ui.shop.hidden=true;ui.panel.inert=false;ui.flightHud.inert=false;ui.shopOpen.focus();};
 ui.shop.addEventListener('keydown',e=>{
   if(e.code!=='Tab')return;
