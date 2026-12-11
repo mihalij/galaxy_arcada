@@ -1910,6 +1910,7 @@ const flightEvents=[
   {id:'escort',name:'Элитный конвой',hint:'Встречный конвой прикрывают тяжёлые корабли.',duration:7,rocks:1.55,enemies:true}
 ];
 let distance=0,event=null,eventTime=0,eventTriggered=false,eventStart=8,eventBag=[],lastEvent=null;
+const ionStrikeHalfWidth=22,ionStrikeCharge=.85;
 let caches=[],lightning=null,hazardTimer=0,zoneOrder=[],lastOpening=null,transitionImage=null,transitionLeft=0,noticeLeft=0;
 let bossWreck=null;
 const transitionDuration=1.65;
@@ -1964,12 +1965,12 @@ function tickEvent(dt){
   eventTime-=dt;
   if(event.id==='storm'){
     hazardTimer-=dt;
-    if(!lightning&&hazardTimer<=0){lightning={x:rand(w*.13,w*.87),wait:.85,flash:.25};hazardTimer=2.1;}
+    if(!lightning&&hazardTimer<=0){lightning={x:rand(w*.13,w*.87),wait:ionStrikeCharge,flash:.25};hazardTimer=2.1;}
     if(lightning){
       lightning.wait-=dt;
       if(lightning.wait<=0){
         lightning.flash-=dt;
-        if(Math.abs(player.x-lightning.x)<22)damage();
+        if(Math.abs(player.x-lightning.x)<ionStrikeHalfWidth)damage();
         if(lightning.flash<=0)lightning=null;
       }
     }
@@ -5850,9 +5851,20 @@ function drawEventEffects(){
   }
   if(lightning){
     const live=lightning.wait<=0;
-    ctx.fillStyle=live?'#a1f2ff80':'#9ed0ff22';ctx.fillRect(lightning.x-22,0,44,h);
-    ctx.strokeStyle=live?'#e7fcff':'#a9d8ff88';ctx.lineWidth=live?3:1;
-    ctx.setLineDash(live?[]:[6,8]);ctx.beginPath();ctx.moveTo(lightning.x,0);ctx.lineTo(lightning.x,h);ctx.stroke();ctx.setLineDash([]);
+    const left=lightning.x-ionStrikeHalfWidth,right=lightning.x+ionStrikeHalfWidth;
+    const urgency=1-clamp(lightning.wait/ionStrikeCharge,0,1);
+    ctx.save();
+    ctx.fillStyle='#a1f2ff';
+    ctx.globalAlpha=live?.43:.10+urgency*.19;
+    ctx.fillRect(left,0,right-left,h);
+    ctx.globalAlpha=live?.9:.55+urgency*.35;
+    ctx.strokeStyle=live?'#e7fcff':'#a9d8ff';
+    ctx.lineWidth=live?3:1.5;
+    ctx.setLineDash(live?[]:[6,8]);ctx.beginPath();
+    for(const x of live?[left,lightning.x,right]:[left,right]){
+      ctx.moveTo(x,0);ctx.lineTo(x,h);
+    }
+    ctx.stroke();ctx.restore();
   }
 }
 function drawElementalBolt(b){
