@@ -2702,6 +2702,7 @@ function refreshShop(message=''){
         wallet.weapon=i;saveWallet();sound('coin');refreshShop('Выбрано оружие «'+item.name+'».');
       },item.color,()=>previewShip(i,wallet.skin));
     card.dataset.owned=String(owned);
+    card.dataset.weaponId=String(i);
     if(!owned)return;
     const [module,first,,second]=weaponTuning[i];
     const maxed=rank===weaponRankCap;
@@ -2743,9 +2744,21 @@ function refreshShop(message=''){
     card.dataset.search=normalizeHangarText(card.dataset.search+' '+module);
     button.addEventListener('click',()=>{
       if(wallet.weaponRanks[i]!==rank||wallet.coins<cost||maxed)return;
+      const hadFocus=document.activeElement===button;
+      const scrollTop=ui.hangarCatalog.scrollTop;
+      const previousTop=card.getBoundingClientRect().top;
       wallet.coins-=cost;wallet.weaponRanks[i]++;
       saveWallet();sound('coin');refreshShop('Улучшено оружие «'+item.name+'».');
       previewShip(i,wallet.skin);
+      ui.hangarCatalog.scrollTop=scrollTop;
+      const updated=ui.arsenal.querySelector('[data-weapon-id="'+i+'"]');
+      if(!updated.hidden){
+        ui.hangarCatalog.scrollTop+=updated.getBoundingClientRect().top-previousTop;
+      }
+      if(hadFocus){
+        const nextButton=updated.hidden?null:updated.querySelector('.weapon-tuning button:not(:disabled)');
+        (nextButton??ui.weaponAvailability).focus({preventScroll:true});
+      }
     });
     detail.append(button);
     card.append(detail);
