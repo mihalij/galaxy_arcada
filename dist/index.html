@@ -1232,6 +1232,7 @@ html body #shop > article.hangar-workspace{
 <style id="flightSummaryStyle">
 #flightSummary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:6px 0 0}
 #flightSummary[hidden]{display:none}
+#flightHistoryList .flight-record-label{display:block;color:var(--ui-primary);font-weight:750;margin-block:3px}
 #flightSummary .new-record{border-color:var(--ui-primary);box-shadow:inset 0 0 12px color-mix(in srgb,var(--ui-primary) 23%,transparent)}
 #flightSummary .new-record small{color:var(--ui-primary);letter-spacing:.04em}
 #flightSummary div{min-width:0;padding:4px 6px;border:1px solid var(--ui-dim);border-radius:4px;background:var(--ui-deep)}
@@ -2868,6 +2869,9 @@ function validFlightEntry(entry){
   return entry&&Number.isFinite(entry.at)&&Math.abs(entry.at)<=8.64e15
     &&(entry.end===undefined||flightEndLabels.has(entry.end))
     &&(entry.location===undefined||(typeof entry.location==='string'&&entry.location.trim().length>0&&entry.location.length<=80))
+    &&(entry.duration===undefined||(Number.isSafeInteger(entry.duration)&&entry.duration>=0))
+    &&(entry.scoreRecord===undefined||typeof entry.scoreRecord==='boolean')
+    &&(entry.distanceRecord===undefined||typeof entry.distanceRecord==='boolean')
     &&historyStats.every(key=>Number.isSafeInteger(entry[key])&&entry[key]>=0);
 }
 let flightHistory=[],bestDistance=0;
@@ -2888,9 +2892,17 @@ function renderFlightHistory(){
     const ending=flightEndLabels.get(entry.end);
     heading.textContent=flightDateFormat.format(entry.at)+' · '+format('score')+' очков'+(ending?' · '+ending:'');
     const location=entry.location?' · '+entry.location:'';
-    row.append(heading,format('distance')+' км'+location+' · Противники '+format('enemies')+
+    const duration=entry.duration===undefined?'':' · '+formatFlightDuration(entry.duration);
+    row.append(heading,format('distance')+' км'+location+duration+' · Противники '+format('enemies')+
       ' · Боссы '+format('bosses')+' · Астероиды '+format('rocks')+
       ' · '+format('coins')+' 🪙 · '+format('crystals')+' 💎');
+    if(entry.scoreRecord||entry.distanceRecord){
+      const record=document.createElement('span');
+      record.className='flight-record-label';
+      record.textContent=entry.scoreRecord&&entry.distanceRecord?'Рекорды счёта и дистанции':
+        entry.scoreRecord?'Рекорд счёта':'Рекорд дистанции';
+      row.append(record);
+    }
     const index=activeZoneIds.find(index=>zones[index].name===entry.location);
     if(index!==undefined){
       const enemies=document.createElement('button');
@@ -2915,7 +2927,9 @@ function recordFlight(end){
   if(mode!=='over'||flightLogged||trainingBoss!==null)return;
   flightLogged=true;
   const flown=Math.floor(distance);
-  flightHistory.unshift({at:Date.now(),score:currentScore(),distance:flown,end,location:currentZone().name,...flightTotals});
+  const score=currentScore();
+  flightHistory.unshift({at:Date.now(),score,distance:flown,end,location:currentZone().name,
+    duration:Math.floor(time),scoreRecord:score>runRecord,distanceRecord:flown>runDistanceRecord,...flightTotals});
   if(flown>bestDistance){
     bestDistance=flown;
     try{localStorage.setItem(bestDistanceKey,String(bestDistance));}catch{}
@@ -3056,13 +3070,16 @@ function earnFlightLoot(coins=0,crystals=0){
   wallet.coins+=coins;wallet.crystals+=crystals;
   flightTotals.coins+=coins;flightTotals.crystals+=crystals;
 }
+function formatFlightDuration(seconds){
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+}
 function updateFlightSummary(){
   const score=currentScore(),elapsed=Math.floor(time);
   setText(ui.summaryScore,numberFormat.format(score));
   const scoreRecord=score>runRecord;
   ui.summaryBestScore.parentElement.classList.toggle('new-record',scoreRecord);
   setText(ui.summaryBestScore,scoreRecord?'Новый рекорд':'Рекорд '+numberFormat.format(best));
-  setText(ui.summaryDuration,Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0'));
+  setText(ui.summaryDuration,formatFlightDuration(elapsed));
   const flown=Math.floor(distance);
   setText(ui.summaryDistance,numberFormat.format(flown)+' км');
   const distanceRecord=flown>runDistanceRecord;
