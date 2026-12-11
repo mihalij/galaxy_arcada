@@ -1196,6 +1196,9 @@ html body #shop > article.hangar-workspace{
 #hangarZoomCanvas{display:block;width:100%;height:auto;max-height:60dvh;object-fit:contain;touch-action:pan-y;
  background:radial-gradient(ellipse at center,var(--ui-shadow),transparent 74%)}
 #hangarZoomLegend{display:grid;grid-template-columns:1fr 1fr;text-align:center;gap:6px;color:var(--ui-muted)}
+#hangarZoomLegend > div,#shop .loadout-legend > div{min-width:0;padding:5px;border-top:2px solid currentColor;overflow-wrap:anywhere}
+.loadout-legend strong,.loadout-legend small{display:block;color:var(--ui-ink);line-height:1.3}
+.loadout-legend strong{margin:2px 0;font-size:clamp(10px,1.3vw,13px)}
 #hangarZoomLegend[hidden],#shop #previewZoom[hidden]{display:none}
 #shop #previewCompare[hidden],#shop #previewCompareLegend[hidden],#shop #previewFire[hidden]{display:none}
 #shop #previewCompareLegend{display:grid;grid-template-columns:1fr 1fr;gap:4px;text-align:center;color:var(--ui-muted);font-size:clamp(9px,1.3vw,12px)}
@@ -1415,7 +1418,7 @@ html body #shop > article.hangar-workspace{
   <aside id="hangarPreview" class="airframe-preview" aria-labelledby="shipPreviewHeading">
    <strong id="shipPreviewHeading" class="preview-heading" tabindex="-1">Ваш корабль</strong>
    <canvas id="shipPreview" width="320" height="226" aria-hidden="true"></canvas>
-   <div id="previewCompareLegend" hidden><span>Текущий</span><span>Примерка</span></div>
+   <div id="previewCompareLegend" class="loadout-legend" hidden><div>Текущий<strong></strong><small></small></div><div>Примерка<strong></strong><small></small></div></div>
    <div aria-live="polite"><strong id="previewName"></strong><p id="previewStyle"></p></div>
    <button id="previewZoom" type="button" aria-haspopup="dialog" hidden>Крупный план</button>
    <button id="previewFire" type="button" hidden>Тестовый залп</button>
@@ -1431,7 +1434,7 @@ html body #shop > article.hangar-workspace{
     <form method="dialog"><button autofocus>Закрыть</button></form>
   </div>
   <canvas id="hangarZoomCanvas" width="640" height="452" aria-hidden="true"></canvas>
-  <div id="hangarZoomLegend" hidden><span>Текущий</span><span>Примерка</span></div>
+  <div id="hangarZoomLegend" class="loadout-legend" hidden><div>Текущий<strong></strong><small></small></div><div>Примерка<strong></strong><small></small></div></div>
 </dialog>
 <dialog id="collection" aria-labelledby="collectionTitle">
   <header class="collection-heading"><h2 id="collectionTitle">Коллекция</h2><button id="collectionClose" type="button" autofocus>Закрыть</button></header>
@@ -2760,12 +2763,22 @@ function refreshShop(message=''){
   }
 }
 let hangarPreviewSelection=null,compareHangarShips=false,hangarSalvo=null;
+function updateHangarCompareLegend(legend,weapon,skin){
+  legend.hidden=!compareHangarShips;
+  if(legend.hidden)return;
+  const loadouts=[[wallet.weapon,wallet.skin],[weapon,skin]];
+  for(const [index,[gun,paint]] of loadouts.entries()){
+    const entry=legend.children[index];
+    setText(entry.querySelector('strong'),weapons[gun].name);
+    setText(entry.querySelector('small'),skins[paint].name+' · '+wallet.weaponRanks[gun]+'/'+weaponRankCap);
+  }
+}
 ui.previewZoom.onclick=()=>{
   const [weapon,skin]=hangarPreviewSelection??[wallet.weapon,wallet.skin];
   hangarSalvo=null;
   paintHangarPreview(weapon,skin);
   setText(ui.hangarZoomTitle,weapons[weapon].name+' · '+skins[skin].name);
-  ui.hangarZoomLegend.hidden=!compareHangarShips;
+  updateHangarCompareLegend(ui.hangarZoomLegend,weapon,skin);
   paintHangarPreview(weapon,skin,null,ui.hangarZoomCanvas);
   ui.hangarZoom.showModal();
 };
@@ -4782,7 +4795,7 @@ function previewShip(weapon=wallet.weapon,skin=wallet.skin){
   hangarPreviewSelection=equipped?null:[weapon,skin];
   if(equipped)compareHangarShips=false;
   ui.previewCompare.hidden=equipped;
-  ui.previewCompareLegend.hidden=!compareHangarShips;
+  updateHangarCompareLegend(ui.previewCompareLegend,weapon,skin);
   ui.previewCompare.setAttribute('aria-pressed',String(compareHangarShips));
   setText(ui.shipPreviewHeading,equipped?'Ваш корабль':compareHangarShips?'Сравнение':'Предпросмотр');
   ui.previewEquipped.hidden=equipped;
