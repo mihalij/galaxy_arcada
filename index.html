@@ -4814,16 +4814,32 @@ function paintHangarPreview(weapon,skin,age=null,canvas=ui.shipPreview){
       renderShip(width/2,age===null?2.15:1.55,weapon,skin);
     }
     if(age!==null){
-      const gun=tunedWeapon(weapon),position=width*(compareHangarShips?.75:.5);
-      const speed=gun.speed*.48;
-      ctx.save();
-      if(compareHangarShips){ctx.beginPath();ctx.rect(width/2,0,width/2,height);ctx.clip();}
-      for(const lane of weaponLanes(gun)){
-        const vx=weaponSpread(gun,lane)*.4;
-        const x=position+lane*4+vx*age,y=originY-35-speed*age;
-        drawPlayerShot({x,y,vx,speed,color:gun.color,radius:gun.radius??0,blast:gun.blast??0},!reducedMotion);
+      const bays=compareHangarShips
+        ? [[wallet.weapon,0,width/2],[weapon,width/2,width]]
+        : [[weapon,0,width]];
+      for(const [index,left,right] of bays){
+        const gun=tunedWeapon(index),position=(left+right)/2;
+        const speed=gun.speed*.48;
+        ctx.save();
+        ctx.beginPath();ctx.rect(left,0,right-left,height);ctx.clip();
+        for(const lane of weaponLanes(gun)){
+          const side=Math.sign(lane||1);
+          const curve=side*(gun.curve??0)*.4;
+          const helix=gun.helix&&(!gun.centerStraight||lane!==0)?side*gun.helix*.4:0;
+          const straightVx=weaponSpread(gun,lane)*.4;
+          const helixPhase=age*19;
+          let vx=straightVx+curve*age+helix*(1-Math.cos(helixPhase))/19;
+          let x=position+lane*4+straightVx*age+curve*age*age/2
+            +helix*(age/19-Math.sin(helixPhase)/361);
+          const y=originY-35-speed*age;
+          for(let bounce=0;bounce<(gun.bounce??0)&&(x<left||x>right);bounce++){
+            x=2*(x<left?left:right)-x;
+            vx=-vx;
+          }
+          drawPlayerShot({x,y,vx,speed,color:gun.color,radius:gun.radius??0,blast:gun.blast??0},!reducedMotion);
+        }
+        ctx.restore();
       }
-      ctx.restore();
     }
   }finally{preview.resetTransform();ctx=original;}
 }
