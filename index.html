@@ -1816,6 +1816,49 @@ const weapons=[
   {"name":"Сапфировый каскад","desc":"Волновой залп проходит через строй и замедляет противников.","cost":595,"speed":645,"delay":0.72,"power":8.5,"color":"#8de6ff","pattern":[-1,0,1],"spread":72,"radius":14,"pierce":5,"stun":0.62},
   {"name":"Резонатор короны","desc":"Дальняя пробивная плазма с широкой ударной волной.","cost":690,"speed":870,"delay":0.84,"power":14,"color":"#ffe7a7","blast":109,"pierce":5,"radius":12}
 ];
+const weaponRankCap=5;
+// Each row follows the corresponding weapon ID in the save file.
+const weaponTuning=[
+  ['Импульсный конденсатор','delay',-.012,'speed',26],
+  ['Плазменная камера','blast',10,'power',.45],
+  ['Клиновидный рассеиватель','spread',-9,'power',.3],
+  ['Усиленные рельсы','pierce',1,'speed',48],
+  ['Синхронный затвор','spread',-7,'delay',-.016],
+  ['Радар захвата','tracking',.15,'power',.35],
+  ['Камера детонации','blast',14,'power',.6],
+  ['Дуговые катушки','curve',18,'pierce',1],
+  ['Штормовой распределитель','spread',12,'delay',-.025],
+  ['Гравитационное ядро','blast',8,'pierce',1],
+  ['Фотонная линза','speed',45,'spread',-6],
+  ['Спектральный ускоритель','pierce',1,'power',.65],
+  ['Пульсирующий взрыватель','tracking',.12,'blast',7],
+  ['Призматическая решётка','curve',12,'power',.55],
+  ['Заряд антиматерии','blast',17,'radius',2],
+  ['Отражающие иглы','bounce',1,'speed',35],
+  ['Осколочный заряд','fragmentPower',.55,'blast',5],
+  ['Ионный модулятор','stun',.16,'radius',1],
+  ['Наведение роя','tracking',.18,'delay',-.03],
+  ['Спиральный контур','helix',21,'pierce',1],
+  ['Волновод','radius',3,'speed',25],
+  ['Векторные линзы','curve',-14,'spread',9],
+  ['Магнитный захват','tracking',.10,'stun',.20],
+  ['Камера отражения','bounce',1,'spread',16],
+  ['Кометные кассеты','fragmentPower',.75,'power',.7],
+  ['Катушки Атласа','helix',24,'speed',40],
+  ['Сапфировый резонатор','radius',2,'stun',.12],
+  ['Ядро короны','blast',12,'power',1.25]
+];
+const weaponStatNames={delay:'Интервал, мс',speed:'Скорость',blast:'Радиус взрыва',power:'Урон',spread:'Разлёт',pierce:'Пробитие',tracking:'Наведение',curve:'Кривизна',radius:'Ширина',bounce:'Рикошеты',fragmentPower:'Урон осколка',stun:'Оглушение, с',helix:'Амплитуда спирали'};
+const weaponVariants=weapons.map((base,index)=>{
+  const [,first,firstStep,second,secondStep]=weaponTuning[index];
+  const initial={...base,spread:base.fan?115:base.spread,fragmentPower:2.1};
+  return Array.from({length:weaponRankCap+1},(_,rank)=>({...initial,
+    [first]:(initial[first]??0)+rank*firstStep,
+    [second]:(initial[second]??0)+rank*secondStep}));
+});
+function tunedWeapon(index,rank=wallet.weaponRanks[index]){
+  return weaponVariants[index][rank];
+}
 const zones=[
   {name:'Пояс обломков',sky:['#232743','#0c192c','#040810'],dust:'#a9bcdf55',boss:'Каменный титан',color:'#ff9d67',body:'#684134',hp:38,attack:'fan'},
   {name:'Ионная туманность',sky:['#47215d','#261939','#09091a'],dust:'#f092ff66',boss:'Грозовой спрут',color:'#d390ff',body:'#503271',hp:54,attack:'spiral'},
@@ -2537,9 +2580,10 @@ function normalizeWallet(saved){
     cycleScore:Number.isSafeInteger(saved.cycleScore)&&saved.cycleScore>=0?Math.min(saved.cycleScore,100000):null,
     crystals:Number.isSafeInteger(saved.crystals)&&saved.crystals>=0?saved.crystals:0,
     xp:loadPilotExperience(saved),xpScale,owned:[...new Set([0,...owned])],skin:owned.includes(saved.skin)?saved.skin:0,
+    weaponRanks:weapons.map((_,i)=>ownedWeapons.includes(i)?clamp(Math.trunc(Number(saved.weaponRanks?.[i])||0),0,weaponRankCap):0),
     levels:upgrades.map((u,i)=>clamp(Math.trunc(Number(saved.levels?.[i])||0),0,u.cost.length))};
 }
-let wallet={coins:0,crystals:0,xp:0,xpScale,resets:0,cycleScore:null,owned:[0],skin:0,levels:upgrades.map(()=>0),weapons:[0],weapon:0};
+let wallet={coins:0,crystals:0,xp:0,xpScale,resets:0,cycleScore:null,owned:[0],skin:0,weaponRanks:weapons.map(()=>0),levels:upgrades.map(()=>0),weapons:[0],weapon:0};
 try{
   const saved=JSON.parse(localStorage.getItem(walletKey));
   if(saved&&Number.isSafeInteger(saved.coins)&&saved.coins>=0)wallet=normalizeWallet(saved);
@@ -2632,7 +2676,8 @@ function refreshShop(message=''){
   arsenalOrder.forEach(i=>{
     const item=weapons[i];
     const owned=wallet.weapons.includes(i),equipped=wallet.weapon===i,price=shopPrice(item.cost),required=weaponUnlocks[i],locked=!owned&&level<required;
-    shopCard(ui.arsenal,item.name,item.desc+' Урон за снаряд: '+(item.power+wallet.levels[1]).toLocaleString('ru-RU')+'.'+(owned?'':' Цена '+price+' 🪙'),
+    const gun=tunedWeapon(i),rank=wallet.weaponRanks[i];
+    const card=shopCard(ui.arsenal,item.name,item.desc+' Урон за снаряд: '+(gun.power+wallet.levels[1]).toLocaleString('ru-RU')+'.'+(owned?'':' Цена '+price+' 🪙'),
       equipped?'Выбрано':owned?'Выбрать':locked?'С уровня '+required:'Купить',equipped||locked||(!owned&&wallet.coins<price),()=>{
         if(!owned){
           if(pilotLevel()<required||wallet.coins<price)return;
@@ -2640,6 +2685,26 @@ function refreshShop(message=''){
         }
         wallet.weapon=i;saveWallet();sound('coin');refreshShop('Выбрано оружие «'+item.name+'».');
       },item.color,()=>previewShip(i,wallet.skin));
+    if(!owned)return;
+    const [module,first,,second]=weaponTuning[i];
+    const maxed=rank===weaponRankCap;
+    const next=tunedWeapon(i,Math.min(rank+1,weaponRankCap));
+    const formatStat=(key,value)=>numberFormat.format(Number((value*(key==='delay'?1000:1)).toFixed(2)));
+    const detail=document.createElement('p');
+    detail.textContent=module+' · '+rank+'/'+weaponRankCap+' · '+[first,second].map(key=>
+      weaponStatNames[key]+' '+formatStat(key,gun[key])+(maxed?'':' → '+formatStat(key,next[key]))).join(' · ');
+    const cost=Math.ceil((120+price*2)*1.8**rank/5)*5;
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=maxed?'Оружие на максимуме':'Улучшить · '+numberFormat.format(cost)+' 🪙';
+    button.disabled=maxed||wallet.coins<cost;
+    button.addEventListener('click',()=>{
+      if(wallet.weaponRanks[i]!==rank||wallet.coins<cost||maxed)return;
+      wallet.coins-=cost;wallet.weaponRanks[i]++;
+      saveWallet();sound('coin');refreshShop('Улучшено оружие «'+item.name+'».');
+      previewShip(i,wallet.skin);
+    });
+    card.append(detail,button);
   });
   upgrades.forEach((u,i)=>{
     const level=wallet.levels[i],cost=u.cost[level]===undefined?undefined:6*shopPrice(u.cost[level]);
@@ -2987,7 +3052,7 @@ ui.prestigeConfirm.onclick=()=>{
   if(!ui.prestigeDialog.open||!canPrestige()||mode==='play')return;
   wallet.resets++;
   wallet.cycleScore=0;wallet.coins=0;wallet.crystals=0;wallet.xp=0;
-  wallet.weapons=[0];wallet.weapon=0;wallet.levels=upgrades.map(()=>0);
+  wallet.weapons=[0];wallet.weapon=0;wallet.weaponRanks.fill(0);wallet.levels=upgrades.map(()=>0);
   saveWallet();
   ui.prestigeDialog.close();
   reset();setMode('menu');
@@ -4225,17 +4290,17 @@ function weaponLanes(weapon){
   return weapon.pattern??(weapon.fan?[-2,-1,0,1,2]:weapon.blast?[0]:barrels);
 }
 function weaponSpread(weapon,lane){
-  return weapon.fan?lane*115:weapon.pattern?lane*(weapon.spread??85):0;
+  return weapon.fan?lane*weapon.spread:weapon.pattern?lane*(weapon.spread??85):0;
 }
 function shoot(){
   const interval=[0,8,6,4,3,2][Math.min(5,wallet.levels[6])];
   const overcharged=Boolean(interval&&++player.volley%interval===0);
   if(overcharged)wave(player.x,player.y-15,'#ffec9f',25);
-  const weapon=weapons[wallet.weapon],lanes=weaponLanes(weapon);
+  const weapon=tunedWeapon(wallet.weapon),lanes=weaponLanes(weapon);
   for(const lane of lanes){
     shots.push({x:player.x+(weapon.fan||weapon.pattern?lane*5:lane),y:player.y-22,
       vx:weaponSpread(weapon,lane),tracking:weapon.tracking||0,curve:weapon.curve?(lane<0?-1:1)*weapon.curve:0,
-      speed:weapon.speed*(1+wallet.levels[11]*.05),radius:weapon.radius??0,stun:weapon.stun??0,cluster:Boolean(weapon.cluster),bounce:weapon.bounce??0,helix:weapon.helix&&(!weapon.centerStraight||lane!==0)?Math.sign(lane||1)*weapon.helix:0,color:overcharged?'#ffec9f':activeBonus?.id==='power'?boostColors.power:weapon.color,damage:weapon.power+wallet.levels[1]+(activeBonus?.id==='power'?2:0)+(overcharged?2+Math.max(0,wallet.levels[6]-5):0),blast:weapon.blast?weapon.blast+wallet.levels[9]*9:0,
+      speed:weapon.speed*(1+wallet.levels[11]*.05),radius:weapon.radius??0,stun:weapon.stun??0,cluster:Boolean(weapon.cluster),fragmentPower:weapon.fragmentPower,bounce:weapon.bounce??0,helix:weapon.helix&&(!weapon.centerStraight||lane!==0)?Math.sign(lane||1)*weapon.helix:0,color:overcharged?'#ffec9f':activeBonus?.id==='power'?boostColors.power:weapon.color,damage:weapon.power+wallet.levels[1]+(activeBonus?.id==='power'?2:0)+(overcharged?2+Math.max(0,wallet.levels[6]-5):0),blast:weapon.blast?weapon.blast+wallet.levels[9]*9:0,
       pierce:weapon.pierce||1,targets:new Set()});
   }
   if(!reducedMotion)muzzle=.095;
@@ -4243,18 +4308,19 @@ function shoot(){
 }
 function moveShot(shot,dt){
   if(shot.tracking){
-    let target=null,range=270;
+    let target=null,range=270**2;
     for(const enemy of objects){
       if(enemy.type!=='enemy'||enemy.hp<=0||enemy.y>=shot.y)continue;
-      const distance=Math.hypot(enemy.x-shot.x,enemy.y-shot.y);
+      const distance=(enemy.x-shot.x)**2+(enemy.y-shot.y)**2;
       if(distance<range){range=distance;target=enemy;}
     }
-    if(boss&&boss.y<shot.y&&Math.hypot(boss.x-shot.x,boss.y-shot.y)<range)target=boss;
+    if(boss&&boss.y<shot.y&&(boss.x-shot.x)**2+(boss.y-shot.y)**2<range)target=boss;
     const goal=target?clamp((target.x-shot.x)*2.8,-250,250):0;
-    shot.vx+=(goal-shot.vx)*Math.min(1,dt*4);
+    shot.vx+=(goal-shot.vx)*Math.min(1,dt*4*shot.tracking);
   }
   shot.age=(shot.age??0)+dt;
-  shot.vx+=((shot.curve??0)+Math.sin(shot.age*19)*(shot.helix??0))*dt;
+  if(shot.curve)shot.vx+=shot.curve*dt;
+  if(shot.helix)shot.vx+=Math.sin(shot.age*19)*shot.helix*dt;
   shot.y-=shot.speed*dt;shot.x+=shot.vx*dt;
   if(shot.bounce&&(shot.x<10||shot.x>w-10)){shot.x=clamp(shot.x,10,w-10);shot.vx*=-1;shot.bounce--;}
 }
@@ -4267,7 +4333,7 @@ function impact(shot,target){
   if(shot.stun&&target.type==='enemy')target.stunned=Math.max(target.stunned??0,shot.stun);
   if(shot.cluster){
     shot.cluster=false;
-    for(const vx of [-155,0,155])shots.push({x:shot.x,y:shot.y-9,vx,speed:530,color:shot.color,damage:2.1,blast:0,pierce:1,targets:new Set([target])});
+    for(const vx of [-155,0,155])shots.push({x:shot.x,y:shot.y-9,vx,speed:530,color:shot.color,damage:shot.fragmentPower,blast:0,pierce:1,targets:new Set([target])});
   }
   if(target.type==='enemy'||target===boss)pilot.hits++;
   if(shot.blast){
@@ -4636,6 +4702,15 @@ function drawPilotShip(weaponIndex,skinIndex,flame){
   }
   ctx.restore();
   for(const [x,y,type] of model.modules)drawModule(x*mountWidth,y,type,weapon.color);
+  const rank=wallet.weaponRanks[weaponIndex];
+  if(rank){
+    for(const side of [-1,1]){
+      const x=side*skinHull.span*.57;
+      shape([[x-3,3],[x-3,-8-rank*2],[x,-12-rank*2],[x+3,-8-rank*2],[x+3,3]],paint.body,weapon.color);
+      ctx.fillStyle=weapon.color;
+      for(let segment=0;segment<rank;segment++)ctx.fillRect(x-1.6,-7+segment*2,3.2,1.1);
+    }
+  }
   drawCockpit(model.glass,paint.color+'6b');
 }
 function refreshLaunchShip(){
@@ -4703,7 +4778,7 @@ function paintHangarPreview(weapon,skin,age=null,canvas=ui.shipPreview){
       renderShip(width/2,age===null?2.15:1.55,weapon,skin);
     }
     if(age!==null){
-      const gun=weapons[weapon],position=width*(compareHangarShips?.75:.5);
+      const gun=tunedWeapon(weapon),position=width*(compareHangarShips?.75:.5);
       const speed=gun.speed*.48;
       ctx.save();
       if(compareHangarShips){ctx.beginPath();ctx.rect(width/2,0,width/2,height);ctx.clip();}
