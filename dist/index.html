@@ -1232,6 +1232,8 @@ html body #shop > article.hangar-workspace{
 <style id="flightSummaryStyle">
 #flightSummary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:6px 0 0}
 #flightSummary[hidden]{display:none}
+#flightSummary .new-record{border-color:var(--ui-primary);box-shadow:inset 0 0 12px color-mix(in srgb,var(--ui-primary) 23%,transparent)}
+#flightSummary .new-record small{color:var(--ui-primary);letter-spacing:.04em}
 #flightSummary div{min-width:0;padding:4px 6px;border:1px solid var(--ui-dim);border-radius:4px;background:var(--ui-deep)}
 #flightSummary small{display:block;color:var(--ui-muted);font-size:10px;margin-top:1px}
 #flightSummary dt{font-size:clamp(10px,1.3vw,12px);color:var(--ui-muted)}
@@ -2841,7 +2843,7 @@ ui.shop.addEventListener('keydown',e=>{
   else if(!e.shiftKey&&(position<0||position===buttons.length-1)){e.preventDefault();buttons[0]?.focus();}
 });
 const bestScoreKey='asteroid-patrol-best';
-let best=0,runRecord=0,recordShown=false,recordToast=null,recordToastTimer=null,nextRecordSave=0;
+let best=0,runRecord=0,runDistanceRecord=0,recordShown=false,recordToast=null,recordToastTimer=null,nextRecordSave=0;
 try { best=Math.max(0,Number(localStorage.getItem(bestScoreKey))||0); } catch {}
 wallet.cycleScore??=Math.min(best,100000);
 
@@ -3057,11 +3059,15 @@ function earnFlightLoot(coins=0,crystals=0){
 function updateFlightSummary(){
   const score=currentScore(),elapsed=Math.floor(time);
   setText(ui.summaryScore,numberFormat.format(score));
-  setText(ui.summaryBestScore,'Рекорд '+numberFormat.format(Math.max(best,score)));
+  const scoreRecord=score>runRecord;
+  ui.summaryBestScore.parentElement.classList.toggle('new-record',scoreRecord);
+  setText(ui.summaryBestScore,scoreRecord?'Новый рекорд':'Рекорд '+numberFormat.format(best));
   setText(ui.summaryDuration,Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0'));
   const flown=Math.floor(distance);
   setText(ui.summaryDistance,numberFormat.format(flown)+' км');
-  setText(ui.summaryBestDistance,'Рекорд '+numberFormat.format(Math.max(bestDistance,flown))+' км');
+  const distanceRecord=flown>runDistanceRecord;
+  ui.summaryBestDistance.parentElement.classList.toggle('new-record',distanceRecord);
+  setText(ui.summaryBestDistance,distanceRecord?'Новый рекорд':'Рекорд '+numberFormat.format(bestDistance)+' км');
   for(const [key,value] of Object.entries(flightTotals)){
     const label='summary'+key[0].toUpperCase()+key.slice(1);
     setText(ui[label],numberFormat.format(value));
@@ -3076,7 +3082,7 @@ function reset(practice=null){
   initialDifficulty=startingRank();levelNoticeTime=0;ui.levelNotice.hidden=true;
   const maxHp=3+wallet.levels[3];
   player={x:w/2,y:h*.77,hp:maxHp,maxHp,hit:0,fire:0,repair:0,volley:0,screenReady:0,usedBackup:false,chill:0,poisonLoss:0,effects:{}};
-  runRecord=best;recordShown=false;nextRecordSave=0;hideRecord();
+  runRecord=best;runDistanceRecord=bestDistance;recordShown=false;nextRecordSave=0;hideRecord();
   activeBonus=null;bonusLeft=bonusTotal=0;rareTimer=rareCarrierDelay();
   distance=eventTime=0;event=null;queueEvent();eventBag=shuffle(flightEvents,lastEvent);
   if(practice===null){
