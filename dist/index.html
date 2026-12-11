@@ -3090,6 +3090,7 @@ function hudFloor(){
 }
 const bonusCarrier={name:'Контрабандист',color:'#e5a5ff',body:'#684580',hp:5,v:95,r:22,reward:13,move:'orbit',fire:'twin'};
 const boostColors={rapid:'#6ff1ff',power:'#ffce77',guard:'#dcaaff'};
+const boostSymbols={rapid:'ϟ',power:'✹',guard:'⬟'};
 const pilotBonuses=[
   {id:'rapid',name:'Скорострельность',duration:10},
   {id:'power',name:'Усиленный урон',duration:10},
@@ -3097,8 +3098,9 @@ const pilotBonuses=[
 ];
 let activeBonus=null,bonusLeft=0,bonusTotal=0,rareTimer=0;
 const rareCarrierDelay=()=>rand(82,138);
-function activateBonus(){
-  activeBonus=pilotBonuses[Math.floor(Math.random()*pilotBonuses.length)];
+const rollPilotBonus=()=>pilotBonuses[Math.floor(Math.random()*pilotBonuses.length)];
+function activateBonus(bonus=rollPilotBonus()){
+  activeBonus=bonus;
   bonusTotal=activeBonus.duration+wallet.levels[7]*2;bonusLeft=bonusTotal;
   wave(player.x,player.y,boostColors[activeBonus.id],82);
 }
@@ -4431,7 +4433,7 @@ function rewardEnemies(){
     const color=o.type==='enemy'?o.kind.color:'#a9bcdc';
     burst(o.x,o.y,color);wave(o.x,o.y,color,o.r*2.7);flare(o.x,o.y,color,o.r*3.2);sound(o.type==='enemy'?'coin':'rock');
     if(o.type==='enemy'){
-      if(o.kind===bonusCarrier)activateBonus();
+      if(o.kind===bonusCarrier)activateBonus(o.rewardBonus);
       pilot.kills++;points+=o.kind.reward*15;
       const baseCoins=killCoins(o.kind.reward),coins=baseCoins+Math.floor(baseCoins*wallet.levels[13]*.15);
       flightTotals.enemies++;
@@ -4493,6 +4495,7 @@ function update(dt){
   if(boss)updateBoss(dt);
   else if(rareTimer<=0&&(!event||event.enemies)&&zoneTime<bossArrival-4){
     const carrier=spawnEnemy(bonusCarrier,patrolDifficulty());
+    carrier.rewardBonus=rollPilotBonus();
     objects.push(carrier);rareTimer=rareCarrierDelay();
   }
   debrisTimer-=dt;
@@ -6119,8 +6122,19 @@ function render(){
     drawMeleeWarning(o);if(o.kind.style)drawSpecialistEffects(o);
     ship(o.x,o.y,o.kind);
     if(o.kind===bonusCarrier){
-      ctx.strokeStyle='#e6acff';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(o.x,o.y,o.r+7+Math.sin(clock*8)*2,0,Math.PI*2);ctx.stroke();
-      ctx.fillStyle='#ffe0ff';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText('БОНУС',o.x,o.y+o.r+19);
+      const id=o.rewardBonus?.id;
+      const color=boostColors[id]??bonusCarrier.color;
+      const pulse=reducedMotion?0:Math.sin(clock*8)*2;
+      ctx.save();
+      ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.beginPath();
+      ctx.arc(o.x,o.y,o.r+7+pulse,0,Math.PI*2);ctx.stroke();
+      const badgeY=o.y+o.r+15;
+      ctx.fillStyle='#111627';ctx.beginPath();
+      ctx.arc(o.x,badgeY,10,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.fillStyle=color;ctx.font='bold 14px system-ui';
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(boostSymbols[id]??'?',o.x,badgeY);
+      ctx.restore();
     }
     ctx.fillStyle=o.kind.color;ctx.fillRect(o.x-o.r,o.y-o.r-8,2*o.r*o.hp/o.maxHp,2);
     if(o.aiming){
