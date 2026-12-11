@@ -2000,8 +2000,14 @@ function updateCaches(dt){
       const restored=player.hp-previousHp;
       startShieldRecharge('#8effa8',previousHp);
       rewards.push({x:player.x,y:player.y-24,text:poisoned?'Яд снят · +'+restored+' щ.':'+1 щит',life:1.15});
-    }else if(item.repair)player.hp=Math.min(player.maxHp-player.poisonLoss,player.hp+1);
-    else {
+    }else if(item.repair){
+      const previousHp=player.hp;
+      player.hp=Math.min(player.maxHp-player.poisonLoss,player.hp+1);
+      if(player.hp>previousHp){
+        startShieldRecharge('#83ffe1',previousHp);
+        rewards.push({x:player.x,y:player.y-24,text:'+1 щит',life:1.15});
+      }
+    }else {
       if(item.crystal)earnFlightLoot(0,3);else earnFlightLoot(5);
       saveWallet();rewards.push({x:item.x,y:item.y,text:item.crystal?'+3 💎':'+5 🪙',life:.9});
     }
