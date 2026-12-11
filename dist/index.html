@@ -2593,7 +2593,7 @@ function dealDamage(target,amount){
   const rank=target===boss?wallet.levels[bossAnalyzer]:target.type==='rock'?wallet.levels[asteroidDrill]:0;
   const bonus=target===boss?.08:.12;
   target.hp-=amount*(1+rank*bonus);
-  if(target===boss&&amount>0)target.armorHitAt=time;
+  if(amount>0&&(target===boss||target.type==='rock'))target.armorHitAt=time;
 }
 function loadPilotExperience(saved){
   if(!Number.isSafeInteger(saved.xp)||saved.xp<0)return 0;
@@ -5043,6 +5043,15 @@ function drawRock(o){
   }
   ctx.beginPath();edge.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
   ctx.strokeStyle=p.rim;ctx.lineWidth=1.2;ctx.stroke();
+  const hitAge=time-(o.armorHitAt??-Infinity);
+  if(!reducedMotion&&hitAge>=0&&hitAge<.16){
+    const glow=1-hitAge/.16;
+    ctx.save();
+    ctx.globalAlpha*=glow*.42;
+    ctx.fillStyle=p.light;ctx.fill();
+    ctx.strokeStyle='#e7f7ff';ctx.lineWidth=2;ctx.stroke();
+    ctx.restore();
+  }
   if(o.maxHp>0&&o.hp<o.maxHp)drawRockFractures(r,clamp(1-o.hp/o.maxHp,0,1));
   ctx.restore();
 }
