@@ -5815,12 +5815,25 @@ function drawMedkit(item){
 }
 function drawEventEffects(){
   for(const item of caches){
+    if(!inView(item.x,item.y,65))continue;
     if(item.medkit){drawMedkit(item);continue;}
-    const color=item.repair?'#83ffe1':item.crystal?'#e7a5ff':'#ffe995';
-    ctx.save();ctx.translate(item.x,item.y);ctx.rotate(clock*.8);
+    if(item.repair){
+      ctx.save();
+      ctx.translate(item.x,item.y);
+      shape([[-12,-5],[-7,-11],[7,-11],[12,-5],[12,5],[7,11],[-7,11],[-12,5]],'#102c39','#83ffe1');
+      shape([[-9,-4],[-6,-7],[-4,-7],[-4,7],[-6,7],[-9,4]],'#27766c');
+      shape([[9,-4],[6,-7],[4,-7],[4,7],[6,7],[9,4]],'#27766c');
+      ctx.fillStyle='#b8ffed';
+      ctx.fillRect(-2,-5,4,10);
+      ctx.fillRect(-5,-2,10,4);
+      ctx.restore();
+      continue;
+    }
+    const color=item.crystal?'#e7a5ff':'#ffe995';
+    ctx.save();ctx.translate(item.x,item.y);ctx.rotate(reducedMotion?0:clock*.8);
     shape([[0,-10],[10,0],[0,10],[-10,0]],'#202742',color);
     ctx.restore();
-    ctx.fillStyle=color;ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText(item.repair?'+':'●',item.x,item.y+4);
+    ctx.fillStyle=color;ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('●',item.x,item.y+4);
   }
   if(lightning){
     const live=lightning.wait<=0;
