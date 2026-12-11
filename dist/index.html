@@ -1370,7 +1370,7 @@ html body #shop > article.hangar-workspace{
   <div id="prestigeMeter" class="rail-track" role="progressbar" aria-label="Очки до сброса прогресса" aria-valuemin="0" aria-valuemax="100000" aria-valuenow="0"><div id="prestigeFill"></div></div>
   <span class="rail-score" id="prestigeScore">0</span>
 </div>
-<div id="panel"><article><div class="launch-hero"><div class="launch-copy"><small>КОСМИЧЕСКАЯ АРКАДА</small><h1 id="title">Астероидный патруль</h1><p id="description">Проведи истребитель через пояс астероидов. Уклоняйся от обломков и отбивай атаки вражеских кораблей.</p><dl id="flightSummary" hidden aria-label="Итоги вылета"><div><dt>Дистанция</dt><dd id="summaryDistance"></dd><small id="summaryBestDistance"></small></div><div><dt>Противники</dt><dd id="summaryEnemies"></dd></div><div><dt>Боссы</dt><dd id="summaryBosses"></dd></div><div><dt>Астероиды</dt><dd id="summaryRocks"></dd></div><div><dt>Кредиты</dt><dd id="summaryCoins"></dd></div><div><dt>Кристаллы</dt><dd id="summaryCrystals"></dd></div></dl></div>
+<div id="panel"><article><div class="launch-hero"><div class="launch-copy"><small>КОСМИЧЕСКАЯ АРКАДА</small><h1 id="title">Астероидный патруль</h1><p id="description">Проведи истребитель через пояс астероидов. Уклоняйся от обломков и отбивай атаки вражеских кораблей.</p><dl id="flightSummary" hidden aria-label="Итоги вылета"><div><dt>Счёт</dt><dd id="summaryScore"></dd><small id="summaryBestScore"></small></div><div><dt>Дистанция</dt><dd id="summaryDistance"></dd><small id="summaryBestDistance"></small></div><div><dt>Противники</dt><dd id="summaryEnemies"></dd></div><div><dt>Боссы</dt><dd id="summaryBosses"></dd></div><div><dt>Астероиды</dt><dd id="summaryRocks"></dd></div><div><dt>Кредиты</dt><dd id="summaryCoins"></dd></div><div><dt>Кристаллы</dt><dd id="summaryCrystals"></dd></div><div><dt>Время полёта</dt><dd id="summaryDuration"></dd></div></dl></div>
 <div class="launch-bay"><canvas id="launchPreview" width="360" height="185" aria-hidden="true"></canvas>
 <div class="launch-equipment"><span>Оружие<b id="launchWeapon"></b></span><span>Скин<b id="launchSkin"></b></span></div></div></div><div class="menu-actions"><button id="go">Взлететь</button><button id="trainingRetry" type="button" hidden>Повторить бой</button><button id="flightExit" type="button" aria-haspopup="dialog" hidden>Завершить вылет</button><button id="trainingExit" type="button" hidden>Выйти из тренировки</button><button id="shopOpen">Ангар</button><button id="collectionOpen" type="button" aria-haspopup="dialog">Коллекция</button><button id="settingsOpen" aria-expanded="false" aria-controls="settingsPanel">Настройки</button></div>
 <div class="theme-dock"><label class="theme-control" for="themeSelect">Цвет интерфейса</label><select id="themeSelect"><option value="violet">Фиолетовый</option><option value="cyan">Голубой</option><option value="amber">Янтарный</option><option value="jade">Нефритовый</option><option value="rose">Розовый</option><option value="mono">Графитовый</option><option value="coral">Коралловый</option><option value="arctic">Арктический</option><option value="forge">Ржавая сталь</option><option value="nova">Неоновая туманность</option><option value="solar">Солнечный ветер</option></select><div id="themeSwatches" role="group" aria-label="Образцы цветов интерфейса"></div></div>
@@ -3055,6 +3055,10 @@ function earnFlightLoot(coins=0,crystals=0){
   flightTotals.coins+=coins;flightTotals.crystals+=crystals;
 }
 function updateFlightSummary(){
+  const score=currentScore(),elapsed=Math.floor(time);
+  setText(ui.summaryScore,numberFormat.format(score));
+  setText(ui.summaryBestScore,'Рекорд '+numberFormat.format(Math.max(best,score)));
+  setText(ui.summaryDuration,Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0'));
   const flown=Math.floor(distance);
   setText(ui.summaryDistance,numberFormat.format(flown)+' км');
   setText(ui.summaryBestDistance,'Рекорд '+numberFormat.format(Math.max(bestDistance,flown))+' км');
@@ -3335,7 +3339,9 @@ function setMode(next,flightEnd='shields'){
     updateRecord();
     saveRecord();
     if(!runRecord&&score>0&&!recordShown)showRecord();
-    ui.title.textContent='Полёт окончен';ui.description.textContent='Счёт '+score+' · Рекорд '+best;ui.go.textContent='Снова в бой';
+    ui.title.textContent='Полёт окончен';
+    setText(ui.description,flightEndLabels.get(flightEnd)+' · '+currentZone().name);
+    ui.go.textContent='Снова в бой';
   }
 }
 function toggle(){if(mode==='play')setMode('paused');else if(mode==='paused')setMode('play');}
