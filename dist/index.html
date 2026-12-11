@@ -1376,7 +1376,7 @@ html body #shop > article.hangar-workspace{
   <div id="prestigeMeter" class="rail-track" role="progressbar" aria-label="Очки до сброса прогресса" aria-valuemin="0" aria-valuemax="100000" aria-valuenow="0"><div id="prestigeFill"></div></div>
   <span class="rail-score" id="prestigeScore">0</span>
 </div>
-<div id="panel"><article><div class="launch-hero"><div class="launch-copy"><small>КОСМИЧЕСКАЯ АРКАДА</small><h1 id="title">Астероидный патруль</h1><p id="description">Проведи истребитель через пояс астероидов. Уклоняйся от обломков и отбивай атаки вражеских кораблей.</p><dl id="flightSummary" hidden aria-label="Итоги вылета"><div><dt>Счёт</dt><dd id="summaryScore"></dd><small id="summaryBestScore"></small></div><div><dt>Дистанция</dt><dd id="summaryDistance"></dd><small id="summaryBestDistance"></small></div><div><dt>Противники</dt><dd id="summaryEnemies"></dd></div><div><dt>Боссы</dt><dd id="summaryBosses"></dd></div><div><dt>Астероиды</dt><dd id="summaryRocks"></dd></div><div><dt>Кредиты</dt><dd id="summaryCoins"></dd></div><div><dt>Кристаллы</dt><dd id="summaryCrystals"></dd></div><div><dt>Время полёта</dt><dd id="summaryDuration"></dd></div></dl><button id="summaryHistoryOpen" type="button" aria-controls="flightHistory" hidden>Открыть журнал</button></div>
+<div id="panel"><article><div class="launch-hero"><div class="launch-copy"><small>КОСМИЧЕСКАЯ АРКАДА</small><h1 id="title">Астероидный патруль</h1><p id="description">Проведи истребитель через пояс астероидов. Уклоняйся от обломков и отбивай атаки вражеских кораблей.</p><dl id="flightSummary" hidden aria-label="Итоги вылета"><div><dt>Счёт</dt><dd id="summaryScore"></dd><small id="summaryBestScore"></small></div><div><dt>Дистанция</dt><dd id="summaryDistance"></dd><small id="summaryBestDistance"></small></div><div><dt>Противники</dt><dd id="summaryEnemies"></dd></div><div><dt>Боссы</dt><dd id="summaryBosses"></dd></div><div><dt>Астероиды</dt><dd id="summaryRocks"></dd></div><div><dt>Кредиты</dt><dd id="summaryCoins"></dd></div><div><dt>Кристаллы</dt><dd id="summaryCrystals"></dd></div><div><dt>Время полёта</dt><dd id="summaryDuration"></dd></div><div><dt>Опыт пилота</dt><dd id="summaryXp"></dd></div><div><dt>Получено уровней</dt><dd id="summaryLevelsGained"></dd></div></dl><button id="summaryHistoryOpen" type="button" aria-controls="flightHistory" hidden>Открыть журнал</button></div>
 <div class="launch-bay"><canvas id="launchPreview" width="360" height="185" aria-hidden="true"></canvas>
 <div class="launch-equipment"><span>Оружие<b id="launchWeapon"></b></span><span>Скин<b id="launchSkin"></b></span></div></div></div><div class="menu-actions"><button id="go">Взлететь</button><button id="trainingRetry" type="button" hidden>Повторить бой</button><button id="flightExit" type="button" aria-haspopup="dialog" hidden>Завершить вылет</button><button id="trainingExit" type="button" hidden>Выйти из тренировки</button><button id="shopOpen">Ангар</button><button id="collectionOpen" type="button" aria-haspopup="dialog">Коллекция</button><button id="settingsOpen" aria-expanded="false" aria-controls="settingsPanel">Настройки</button></div>
 <div class="theme-dock"><label class="theme-control" for="themeSelect">Цвет интерфейса</label><select id="themeSelect"><option value="violet">Фиолетовый</option><option value="cyan">Голубой</option><option value="amber">Янтарный</option><option value="jade">Нефритовый</option><option value="rose">Розовый</option><option value="mono">Графитовый</option><option value="coral">Коралловый</option><option value="arctic">Арктический</option><option value="forge">Ржавая сталь</option><option value="nova">Неоновая туманность</option><option value="solar">Солнечный ветер</option></select><div id="themeSwatches" role="group" aria-label="Образцы цветов интерфейса"></div></div>
@@ -2553,9 +2553,12 @@ function gainExperience(amount){
   if(pilotLevel()===xpThresholds.length)return;
   amount+=Math.round(amount*wallet.levels[10]*.07);
   const previous=pilotLevel();
+  const previousXp=wallet.xp;
   wallet.xp=Math.min(xpThresholds.at(-1),wallet.xp+amount);
+  if(flightTotals)flightTotals.xp+=wallet.xp-previousXp;
   const level=pilotLevel();
   if(level>previous){
+    if(flightTotals)flightTotals.levelsGained+=level-previous;
     const opened=arsenalOrder.filter(i=>weaponUnlocks[i]>previous&&weaponUnlocks[i]<=level&&!wallet.weapons.includes(i));
     levelNoticeTime=opened.length?4:2.5;ui.levelNotice.hidden=false;
     setText(ui.levelNotice,'Пилот · уровень '+level+(opened.length?' · доступно оружие «'+weapons[opened.at(-1)].name+'»':''));
@@ -2875,6 +2878,7 @@ function validFlightEntry(entry){
     &&(entry.duration===undefined||(Number.isSafeInteger(entry.duration)&&entry.duration>=0))
     &&(entry.scoreRecord===undefined||typeof entry.scoreRecord==='boolean')
     &&(entry.distanceRecord===undefined||typeof entry.distanceRecord==='boolean')
+    &&['xp','levelsGained'].every(key=>entry[key]===undefined||(Number.isSafeInteger(entry[key])&&entry[key]>=0))
     &&historyStats.every(key=>Number.isSafeInteger(entry[key])&&entry[key]>=0);
 }
 let flightHistory=[],bestDistance=0;
@@ -2899,9 +2903,11 @@ function renderFlightHistory(){
     heading.textContent=flightDateFormat.format(entry.at)+' · '+format('score')+' очков'+(ending?' · '+ending:'');
     const location=entry.location?' · '+entry.location:'';
     const duration=entry.duration===undefined?'':' · '+formatFlightDuration(entry.duration);
+    const experience=entry.xp===undefined?'':' · '+format('xp')+' XP';
+    const levels=entry.levelsGained?' · Уровни +'+format('levelsGained'):'';
     row.append(heading,format('distance')+' км'+location+duration+' · Противники '+format('enemies')+
       ' · Боссы '+format('bosses')+' · Астероиды '+format('rocks')+
-      ' · '+format('coins')+' 🪙 · '+format('crystals')+' 💎');
+      ' · '+format('coins')+' 🪙 · '+format('crystals')+' 💎'+experience+levels);
     if(entry.scoreRecord||entry.distanceRecord){
       const record=document.createElement('span');
       record.className='flight-record-label';
@@ -3108,7 +3114,7 @@ function updateFlightSummary(){
 }
 function reset(practice=null){
   trainingBoss=practice;trainingWon=false;document.body.dataset.training=String(practice!==null);
-  flightTotals={enemies:0,bosses:0,rocks:0,coins:0,crystals:0};flightLogged=false;
+  flightTotals={enemies:0,bosses:0,rocks:0,coins:0,crystals:0,xp:0,levelsGained:0};flightLogged=false;
   ui.flightSummary.hidden=true;
   ui.summaryHistoryOpen.hidden=true;
   medkitTimer=rand(33,58);
