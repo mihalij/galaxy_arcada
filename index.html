@@ -1231,7 +1231,8 @@ html body #shop > article.hangar-workspace{
 </style>
 <style id="flightSummaryStyle">
 #flightSummary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:6px 0 0}
-#flightSummary[hidden]{display:none}
+#flightSummary[hidden],#panel #summaryHistoryOpen[hidden]{display:none}
+#panel #summaryHistoryOpen{margin-top:7px;min-height:32px;padding:4px 10px;font-size:12px}
 #flightHistoryList .flight-record-label{display:block;color:var(--ui-primary);font-weight:750;margin-block:3px}
 #flightSummary .new-record{border-color:var(--ui-primary);box-shadow:inset 0 0 12px color-mix(in srgb,var(--ui-primary) 23%,transparent)}
 #flightSummary .new-record small{color:var(--ui-primary);letter-spacing:.04em}
@@ -1375,7 +1376,7 @@ html body #shop > article.hangar-workspace{
   <div id="prestigeMeter" class="rail-track" role="progressbar" aria-label="Очки до сброса прогресса" aria-valuemin="0" aria-valuemax="100000" aria-valuenow="0"><div id="prestigeFill"></div></div>
   <span class="rail-score" id="prestigeScore">0</span>
 </div>
-<div id="panel"><article><div class="launch-hero"><div class="launch-copy"><small>КОСМИЧЕСКАЯ АРКАДА</small><h1 id="title">Астероидный патруль</h1><p id="description">Проведи истребитель через пояс астероидов. Уклоняйся от обломков и отбивай атаки вражеских кораблей.</p><dl id="flightSummary" hidden aria-label="Итоги вылета"><div><dt>Счёт</dt><dd id="summaryScore"></dd><small id="summaryBestScore"></small></div><div><dt>Дистанция</dt><dd id="summaryDistance"></dd><small id="summaryBestDistance"></small></div><div><dt>Противники</dt><dd id="summaryEnemies"></dd></div><div><dt>Боссы</dt><dd id="summaryBosses"></dd></div><div><dt>Астероиды</dt><dd id="summaryRocks"></dd></div><div><dt>Кредиты</dt><dd id="summaryCoins"></dd></div><div><dt>Кристаллы</dt><dd id="summaryCrystals"></dd></div><div><dt>Время полёта</dt><dd id="summaryDuration"></dd></div></dl></div>
+<div id="panel"><article><div class="launch-hero"><div class="launch-copy"><small>КОСМИЧЕСКАЯ АРКАДА</small><h1 id="title">Астероидный патруль</h1><p id="description">Проведи истребитель через пояс астероидов. Уклоняйся от обломков и отбивай атаки вражеских кораблей.</p><dl id="flightSummary" hidden aria-label="Итоги вылета"><div><dt>Счёт</dt><dd id="summaryScore"></dd><small id="summaryBestScore"></small></div><div><dt>Дистанция</dt><dd id="summaryDistance"></dd><small id="summaryBestDistance"></small></div><div><dt>Противники</dt><dd id="summaryEnemies"></dd></div><div><dt>Боссы</dt><dd id="summaryBosses"></dd></div><div><dt>Астероиды</dt><dd id="summaryRocks"></dd></div><div><dt>Кредиты</dt><dd id="summaryCoins"></dd></div><div><dt>Кристаллы</dt><dd id="summaryCrystals"></dd></div><div><dt>Время полёта</dt><dd id="summaryDuration"></dd></div></dl><button id="summaryHistoryOpen" type="button" aria-controls="flightHistory" hidden>Открыть журнал</button></div>
 <div class="launch-bay"><canvas id="launchPreview" width="360" height="185" aria-hidden="true"></canvas>
 <div class="launch-equipment"><span>Оружие<b id="launchWeapon"></b></span><span>Скин<b id="launchSkin"></b></span></div></div></div><div class="menu-actions"><button id="go">Взлететь</button><button id="trainingRetry" type="button" hidden>Повторить бой</button><button id="flightExit" type="button" aria-haspopup="dialog" hidden>Завершить вылет</button><button id="trainingExit" type="button" hidden>Выйти из тренировки</button><button id="shopOpen">Ангар</button><button id="collectionOpen" type="button" aria-haspopup="dialog">Коллекция</button><button id="settingsOpen" aria-expanded="false" aria-controls="settingsPanel">Настройки</button></div>
 <div class="theme-dock"><label class="theme-control" for="themeSelect">Цвет интерфейса</label><select id="themeSelect"><option value="violet">Фиолетовый</option><option value="cyan">Голубой</option><option value="amber">Янтарный</option><option value="jade">Нефритовый</option><option value="rose">Розовый</option><option value="mono">Графитовый</option><option value="coral">Коралловый</option><option value="arctic">Арктический</option><option value="forge">Ржавая сталь</option><option value="nova">Неоновая туманность</option><option value="solar">Солнечный ветер</option></select><div id="themeSwatches" role="group" aria-label="Образцы цветов интерфейса"></div></div>
@@ -2945,6 +2946,14 @@ function recordFlight(end){
   if(ui.flightHistory.open)renderFlightHistory();
 }
 ui.historyFilter.onchange=renderFlightHistory;
+ui.summaryHistoryOpen.onclick=()=>{
+  ui.historyFilter.value='all';
+  ui.flightHistory.open=true;
+  renderFlightHistory();
+  const heading=ui.flightHistory.querySelector('summary');
+  heading.focus({preventScroll:true});
+  heading.scrollIntoView({block:'nearest'});
+};
 ui.flightHistory.ontoggle=()=>{if(ui.flightHistory.open)renderFlightHistory();};
 
 const backupVersion=1,maxBackupSize=64*1024;
@@ -3101,6 +3110,7 @@ function reset(practice=null){
   trainingBoss=practice;trainingWon=false;document.body.dataset.training=String(practice!==null);
   flightTotals={enemies:0,bosses:0,rocks:0,coins:0,crystals:0};flightLogged=false;
   ui.flightSummary.hidden=true;
+  ui.summaryHistoryOpen.hidden=true;
   medkitTimer=rand(33,58);
   debrisTimer=rand(53,78);shownDistanceTier=0;
   initialDifficulty=startingRank();levelNoticeTime=0;ui.levelNotice.hidden=true;
@@ -3338,6 +3348,7 @@ function setMode(next,flightEnd='shields'){
   if(layoutEditing)setTouchLayout(false);
   mode=next;document.body.dataset.mode=next;
   ui.flightSummary.hidden=next!=='over'||trainingBoss!==null;
+  ui.summaryHistoryOpen.hidden=ui.flightSummary.hidden;
   ui.flightExit.hidden=next!=='paused'||trainingBoss!==null;
   ui.trainingExit.hidden=next!=='paused'||trainingBoss===null;
   ui.trainingRetry.hidden=next!=='over'||trainingBoss===null;
