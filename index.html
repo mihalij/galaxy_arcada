@@ -352,6 +352,17 @@ body::after{opacity:.13}
 #panel button,#shop button{min-height:36px}
 #themeSelect{min-height:38px}#spaceMotion{accent-color:var(--ui-primary);width:16px;height:16px;margin:0}
 #shop .card strong,#previewName{font-size:16px;line-height:1.25}
+#shop .weapon-tuning{display:grid;min-width:0;gap:8px;padding:10px;border:1px solid var(--ui-border,#9c85d0);border-radius:8px;background:#080e2280}
+#shop .weapon-tuning strong{font-size:13px;overflow-wrap:anywhere}
+.weapon-rank-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.weapon-rank-steps span{height:6px;border:1px solid currentColor;border-radius:2px;opacity:.24}
+.weapon-rank-steps .filled{background:currentColor;opacity:1}
+.weapon-rank-steps .next{opacity:.8}
+.weapon-tuning dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;margin:0;font-size:12px}
+.weapon-tuning dt{overflow-wrap:anywhere}
+.weapon-tuning dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.weapon-tuning dd span{font-weight:750}
+#shop .weapon-tuning button{width:100%;margin:0}
 #shop .card p{font-size:14px;line-height:1.45;color:var(--ui-ink)}
 #shop #pilotProgress,#shop #previewStyle{color:var(--ui-muted)}
 #flightHud b,#prestigeRail .rail-goal,#prestigeRail .rail-score{font-variant-numeric:tabular-nums lining-nums;letter-spacing:0}
@@ -2690,9 +2701,33 @@ function refreshShop(message=''){
     const maxed=rank===weaponRankCap;
     const next=tunedWeapon(i,Math.min(rank+1,weaponRankCap));
     const formatStat=(key,value)=>numberFormat.format(Number((value*(key==='delay'?1000:1)).toFixed(2)));
-    const detail=document.createElement('p');
-    detail.textContent=module+' · '+rank+'/'+weaponRankCap+' · '+[first,second].map(key=>
-      weaponStatNames[key]+' '+formatStat(key,gun[key])+(maxed?'':' → '+formatStat(key,next[key]))).join(' · ');
+    const detail=document.createElement('section');
+    detail.className='weapon-tuning';
+    detail.setAttribute('aria-label','Прокачка оружия');
+    const title=document.createElement('strong');
+    title.textContent=module+' · '+rank+'/'+weaponRankCap;
+    const steps=document.createElement('div');
+    steps.className='weapon-rank-steps';
+    steps.setAttribute('aria-hidden','true');
+    for(let step=1;step<=weaponRankCap;step++){
+      const segment=document.createElement('span');
+      segment.classList.toggle('filled',step<=rank);
+      segment.classList.toggle('next',step===rank+1);
+      steps.append(segment);
+    }
+    const stats=document.createElement('dl');
+    for(const key of [first,second]){
+      const label=document.createElement('dt'),value=document.createElement('dd');
+      label.textContent=weaponStatNames[key];
+      value.textContent=formatStat(key,gun[key]);
+      if(!maxed){
+        const upcoming=document.createElement('span');
+        upcoming.textContent=' → '+formatStat(key,next[key]);
+        value.append(upcoming);
+      }
+      stats.append(label,value);
+    }
+    detail.append(title,steps,stats);
     const cost=Math.ceil((120+price*2)*1.8**rank/5)*5;
     const button=document.createElement('button');
     button.type='button';
@@ -2704,7 +2739,8 @@ function refreshShop(message=''){
       saveWallet();sound('coin');refreshShop('Улучшено оружие «'+item.name+'».');
       previewShip(i,wallet.skin);
     });
-    card.append(detail,button);
+    detail.append(button);
+    card.append(detail);
   });
   upgrades.forEach((u,i)=>{
     const level=wallet.levels[i],cost=u.cost[level]===undefined?undefined:6*shopPrice(u.cost[level]);
